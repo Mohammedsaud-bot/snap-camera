@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#000000">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <title>كاميرا مزدوجة 4K</title>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -257,6 +260,7 @@ $('snap').addEventListener('click',async()=>{
   try{await navigator.share({files:fs})}catch(e){if(e.name!=='AbortError')say('ما انفتحت المشاركة')}
 });
 $('save').addEventListener('click',()=>{files.forEach((f,i)=>{const a=document.createElement('a');a.href=urls[i];a.download=f.name;document.body.append(a);a.click();a.remove()});say('انحفظ في التنزيلات ✓')});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&recs.length)stopRec()});
 }
 </script>
