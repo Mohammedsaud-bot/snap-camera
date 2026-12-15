@@ -62,6 +62,7 @@ select.pill{appearance:none}
 <select class="pill" id="fps" aria-label="الإطارات"><option>30</option><option>60</option><option>24</option></select>
 <select class="pill" id="codec" aria-label="الترميز"></select>
 <select class="pill" id="br" aria-label="معدل البت"><option value="16">16 Mbps</option><option value="30" selected>30 Mbps</option><option value="50">50 Mbps</option><option value="80">80 Mbps</option></select>
+<button class="pill on" id="snapB" aria-label="مقاس السناب">سناب 9:16</button>
 <button class="pill" id="gridB" aria-label="الشبكة">#</button>
 <button class="pill" id="torch" hidden>فلاش</button>
 <select class="pill" id="lens" aria-label="العدسة"></select>
@@ -116,7 +117,7 @@ select.pill{appearance:none}
 {
 const $=id=>document.getElementById(id);
 const vf=$('vf'),shut=$('shut');
-let stream=null,track=null,mode='dual',recs=[],timer=0,t0=0,files=[],urls=[],torchOn=false,facing='environment',drawing=false,actx=null,an=null,gridOn=false;
+let snapOn=true,stream=null,track=null,mode='dual',recs=[],timer=0,t0=0,files=[],urls=[],torchOn=false,facing='environment',drawing=false,actx=null,an=null,gridOn=false;
 const W={2160:3840,1080:1920,720:1280};
 const say=(t,ms=2500)=>{const m=$('msg');m.textContent='';if(!t)return;const s=document.createElement('span');s.textContent=t;m.append(s);clearTimeout(say.t);say.t=setTimeout(()=>m.textContent='',ms)};
 const mb=n=>(n/1048576).toFixed(1)+' MB';
@@ -126,6 +127,7 @@ const store={get:k=>{try{return localStorage.getItem('cam.'+k)}catch(e){return n
 const CODECS=[['H.264','video/mp4;codecs=avc1.640033,mp4a.40.2','video/mp4;codecs=avc1,mp4a','video/mp4'],['H.265','video/mp4;codecs=hvc1,mp4a.40.2','video/mp4;codecs=hev1.1.6.L153.B0,mp4a.40.2'],['WebM','video/webm;codecs=vp9,opus','video/webm']];
 const sup=t=>window.MediaRecorder&&MediaRecorder.isTypeSupported(t);
 for(const [n,...ts] of CODECS){const t=ts.find(sup);if(t){const o=document.createElement('option');o.value=t;o.textContent=n;$('codec').append(o)}}
+if(store.get('snap')==='0'){snapOn=false;$('snapB').classList.remove('on')}
 for(const k of['res','fps','br','codec']){const v=store.get(k);if(v&&[...$(k).options].some(o=>o.value===v))$(k).value=v}
 
 async function start(){
@@ -166,12 +168,26 @@ function cropOf(sw,sh){
   if(land){const w=Math.round(sh*9/16/2)*2;return{label:'طولي 9:16',x:(sw-w)/2,y:0,w,h:sh,land}}
   const hh=Math.round(sw*9/16/2)*2;return{label:'عرضي 16:9',x:0,y:(sh-hh)/2,w:sw,h:hh,land};
 }
+const ev=n=>Math.round(n/2)*2;
+function snap916(sw,sh){
+  if(sw/sh>9/16){const w=ev(sh*9/16);return{label:'سناب 9:16',x:(sw-w)/2,y:0,w,h:sh}}
+  const h=ev(sw*16/9);return{label:'سناب 9:16',x:0,y:(sh-h)/2,w:sw,h};
+}
+function frameNow(vw,vh){return mode==='dual'?cropOf(vw,vh):snapOn?snap916(vw,vh):null}
+function canvasStream(c){
+  const cv=document.createElement('canvas');cv.width=c.w;cv.height=c.h;
+  const x=cv.getContext('2d',{alpha:false,desynchronized:true});
+  if(facing==='user'){x.translate(c.w,0);x.scale(-1,1)}
+  drawing=true;
+  const draw=()=>{if(!drawing)return;x.drawImage(vf,c.x,c.y,c.w,c.h,0,0,c.w,c.h);vf.requestVideoFrameCallback?vf.requestVideoFrameCallback(draw):requestAnimationFrame(draw)};draw();
+  const cs=cv.captureStream(+$('fps').value);stream.getAudioTracks().forEach(a=>cs.addTrack(a));return cs;
+}
 function layout(){
   const vw=vf.videoWidth,vh=vf.videoHeight;if(!vw)return;
   const sc=Math.min(innerWidth/vw,innerHeight/vh),dw=vw*sc,dh=vh*sc;
   Object.assign($('ov').style,{left:(innerWidth-dw)/2+'px',top:(innerHeight-dh)/2+'px',width:dw+'px',height:dh+'px'});
   $('grid').hidden=!gridOn;
-  const c=cropOf(vw,vh),cr=$('crop');cr.hidden=mode!=='dual';
+  const c=frameNow(vw,vh),cr=$('crop');cr.hidden=!c;if(!c)return;
   Object.assign(cr.style,{left:c.x*sc+'px',top:c.y*sc+'px',width:c.w*sc+'px',height:c.h*sc+'px'});$('cropL').textContent=c.label;
 }
 addEventListener('resize',layout);
@@ -186,6 +202,7 @@ $('lens').addEventListener('change',()=>start().catch(()=>say('ما قدرت أ�
 $('flip').addEventListener('click',()=>{facing=facing==='user'?'environment':'user';$('lens').value='';start().catch(()=>{})});
 $('zoom').addEventListener('input',e=>{const z=+e.target.value;$('zv').textContent=z.toFixed(1)+'×';track.applyConstraints({advanced:[{zoom:z}]}).catch(()=>{})});
 $('torch').addEventListener('click',()=>{torchOn=!torchOn;$('torch').classList.toggle('on',torchOn);track.applyConstraints({advanced:[{torch:torchOn}]}).catch(()=>{})});
+$('snapB').addEventListener('click',()=>{if(recs.length)return;snapOn=!snapOn;store.set('snap',snapOn?'1':'0');$('snapB').classList.toggle('on',snapOn);layout();say(snapOn?'الصور والفيديو بمقاس السناب 9:16':'المقاس الكامل للكاميرا')});
 $('gridB').addEventListener('click',()=>{gridOn=!gridOn;$('gridB').classList.toggle('on',gridOn);layout()});
 document.querySelectorAll('.modes button').forEach(b=>b.addEventListener('click',()=>{
   if(recs.length)return;mode=b.dataset.m;document.querySelectorAll('.modes button').forEach(x=>x.classList.toggle('on',x===b));
@@ -198,6 +215,7 @@ async function photo(){
     try{const ic=new ImageCapture(track);let o={};try{const pc=await ic.getPhotoCapabilities();if(pc.imageWidth)o={imageWidth:pc.imageWidth.max,imageHeight:pc.imageHeight.max}}catch(e){}blob=await ic.takePhoto(o)}catch(e){blob=null}
   }
   if(!blob){const c=document.createElement('canvas');c.width=vf.videoWidth;c.height=vf.videoHeight;const x=c.getContext('2d');if(facing==='user'){x.translate(c.width,0);x.scale(-1,1)}x.drawImage(vf,0,0);blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.97))}
+  if(snapOn){try{const b=await createImageBitmap(blob),c=snap916(b.width,b.height),cv=document.createElement('canvas');cv.width=c.w;cv.height=c.h;cv.getContext('2d').drawImage(b,c.x,c.y,c.w,c.h,0,0,c.w,c.h);blob=await new Promise(r=>cv.toBlob(r,'image/jpeg',.95))}catch(e){}}
   done([new File([blob],'photo-'+Date.now()+'.jpg',{type:'image/jpeg'})]);
 }
 function recorder(ms,tag,list){
@@ -210,17 +228,14 @@ function recorder(ms,tag,list){
 function startRec(){
   const out=[];recs=[];
   try{
-    const c=cropOf(vf.videoWidth,vf.videoHeight);
-    recs.push(recorder(stream,mode==='dual'?(c.land?'horizontal':'vertical'):'video',out));
+    const vw=vf.videoWidth,vh=vf.videoHeight;
     if(mode==='dual'){
-      const cv=document.createElement('canvas');cv.width=c.w;cv.height=c.h;
-      const x=cv.getContext('2d',{alpha:false,desynchronized:true});
-      if(facing==='user'){x.translate(c.w,0);x.scale(-1,1)}
-      drawing=true;
-      const draw=()=>{if(!drawing)return;x.drawImage(vf,c.x,c.y,c.w,c.h,0,0,c.w,c.h);vf.requestVideoFrameCallback?vf.requestVideoFrameCallback(draw):requestAnimationFrame(draw)};draw();
-      const cs=cv.captureStream(+$('fps').value);stream.getAudioTracks().forEach(a=>cs.addTrack(a));
-      recs.push(recorder(cs,c.land?'vertical':'horizontal',out));
-    }
+      const c=cropOf(vw,vh);
+      recs.push(recorder(stream,c.land?'horizontal':'vertical',out));
+      recs.push(recorder(canvasStream(c),c.land?'vertical':'horizontal',out));
+    }else if(snapOn){
+      recs.push(recorder(canvasStream(snap916(vw,vh)),'snap',out));
+    }else recs.push(recorder(stream,'video',out));
     recs.forEach(r=>r.start(1000));
   }catch(e){recs=[];drawing=false;say('التسجيل بهالإعدادات غير مدعوم، جرّب ترميز أو دقة ثانية',4000);return}
   recs.out=out;t0=Date.now();shut.classList.add('live');$('rec').hidden=false;
