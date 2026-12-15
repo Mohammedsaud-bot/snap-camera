@@ -66,6 +66,7 @@ button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
 <div class="col">
 <button class="ic glass" id="setB" aria-label="الإعدادات"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
 <button class="ic glass" id="torch" hidden aria-label="الفلاش"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></button>
+<button class="ic glass txt" id="natB" aria-label="كاميرا الجوال الأصلية">MAX</button>
 <button class="ic glass txt" id="proB" aria-label="تحكم احترافي">PRO</button>
 <button class="ic glass txt" id="timerB" aria-label="المؤقت"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/></svg><em id="tv"></em></button>
 <button class="ic glass" id="gridB" aria-label="الشبكة"><svg viewBox="0 0 24 24"><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg></button>
@@ -187,6 +188,14 @@ button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
 <button class="reset" id="proReset">رجّع كل شي تلقائي</button>
 </div>
 
+<div class="sheet" id="nat">
+<div class="grab"></div>
+<h2>أعلى جودة: كاميرا الجوال الأصلية</h2>
+<p class="none">تفتح كاميرا جوالك نفسها بكل معالجتها (HDR الحقيقي، الليلي، التثبيت، 4K). بعد ما تصور ترجع هنا وترسلها للسناب.</p>
+<div class="natg"><label class="natb"><input type="file" accept="image/*" capture="environment" id="natP">📷 صورة</label><label class="natb"><input type="file" accept="video/*" capture="environment" id="natV">🎥 فيديو</label></div>
+</div>
+<style>.natg{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}.natb{min-height:56px;border-radius:16px;background:var(--y);color:#000;font-weight:800;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer}.natb input{position:absolute;width:1px;height:1px;opacity:0}</style>
+
 <div id="review" hidden>
 <div id="rmedia"></div>
 <div class="racts">
@@ -212,11 +221,12 @@ button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
 <p id="gerr" style="margin-top:16px;color:#ff8a80"></p>
 </div></div>
 
+<script src="remux.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id),frame=$('frame'),vf=$('vf'),shut=$('shut');
 const store={get:k=>{try{return localStorage.getItem('cam2.'+k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem('cam2.'+k,v)}catch(e){}}};
-const S={res:'1080',fps:'30',br:'30',codec:'',snap:true,dual:false,mirror:true,filter:'none',night:false,burst:false,autolevel:false,quick:true,timer:'0'};
+const S={res:'1080',fps:'30',br:'50',codec:'',snap:true,dual:false,mirror:true,filter:'none',night:false,burst:false,autolevel:false,quick:true,timer:'0'};
 for(const k in S){const v=store.get(k);if(v!==null)S[k]=typeof S[k]==='boolean'?v==='1':v}
 let stream=null,track=null,caps={},facing='environment',recs=[],drawing=false,timer=0,t0=0,files=[],urls=[],torchOn=false,gridOn=false,actx=null,an=null,zoom=1,locked=false;
 const W={2160:3840,1080:1920,720:1280};
@@ -333,17 +343,17 @@ async function stackFrames(n){ // night mode: average n frames to cut noise
   return cv;
 }
 // draw source into the final picture: snap crop, zoom, filter, level, mirror
-function render(src,sw,sh){
-  const mir=facing==='user'&&S.mirror,c=S.snap?crop916(sw,sh):{x:0,y:0,w:sw,h:sh},cv=document.createElement('canvas');cv.width=c.w;cv.height=c.h;
-  const x=cv.getContext('2d');x.filter=fstr();
+function render(src,sw,sh,nat){
+  const mir=!nat&&facing==='user'&&S.mirror,c=S.snap?crop916(sw,sh):{x:0,y:0,w:sw,h:sh},cv=document.createElement('canvas');cv.width=c.w;cv.height=c.h;
+  const x=cv.getContext('2d');x.filter=fstr();x.imageSmoothingQuality='high';
   x.translate(c.w/2,c.h/2);
-  const a=S.autolevel&&Math.abs(tilt)<25?tilt*Math.PI/180:0;
+  const a=!nat&&S.autolevel&&Math.abs(tilt)<25?tilt*Math.PI/180:0;
   if(a){const r=c.w/c.h,k=Math.max(Math.cos(Math.abs(a))+Math.sin(Math.abs(a))/r,Math.cos(Math.abs(a))+Math.sin(Math.abs(a))*r);x.rotate(a);x.scale(k,k)}
   if(mir)x.scale(-1,1);
   const w=c.w/dz,h=c.h/dz;x.drawImage(src,c.x+(c.w-w)/2,c.y+(c.h-h)/2,w,h,-c.w/2,-c.h/2,c.w,c.h);
   return cv;
 }
-const toJpeg=cv=>new Promise(r=>cv.toBlob(r,'image/jpeg',.95));
+const toJpeg=(cv,q=.98)=>new Promise(r=>cv.toBlob(r,'image/jpeg',q));
 const flashFx=()=>{const fl=$('flash');fl.style.opacity=.7;setTimeout(()=>fl.style.opacity=0,120)};
 async function photo(){
   flashFx();
@@ -379,7 +389,9 @@ function recorder(ms,tag,list){
   const opt={videoBitsPerSecond:+S.br*1e6,audioBitsPerSecond:192000};if(S.codec)opt.mimeType=S.codec;
   const r=new MediaRecorder(ms,opt),ch=[];
   r.ondataavailable=e=>{if(e.data.size)ch.push(e.data)};
-  r.done=new Promise(res=>r.onstop=()=>{const t=(r.mimeType||S.codec||'video/webm').split(';')[0];list.push(new File(ch,tag+'-'+Date.now()+'.'+(t.includes('mp4')?'mp4':'webm'),{type:t}));res()});
+  r.done=new Promise(res=>r.onstop=async()=>{const t=(r.mimeType||S.codec||'video/webm').split(';')[0],mp4=t.includes('mp4');let blob=new Blob(ch,{type:t});
+    if(mp4&&window.remuxMp4){try{const o=remuxMp4(await blob.arrayBuffer());if(o)blob=new Blob([o],{type:'video/mp4'})}catch(e){console.warn('remux',e)}}
+    list.push(new File([blob],tag+'-'+Date.now()+'.'+(mp4?'mp4':'webm'),{type:mp4?'video/mp4':t}));res()});
   return r;
 }
 function startRec(){
@@ -491,6 +503,13 @@ function buildPro(){
 }
 const openPro=o=>{if(o)buildPro();$('pro').classList.toggle('open',o);$('scrim').hidden=!o};
 $('proB').addEventListener('click',()=>openPro(true));
+const openNat=o=>{$('nat').classList.toggle('open',o);$('scrim').hidden=!o};
+$('natB').addEventListener('click',()=>openNat(true));$('scrim').addEventListener('click',()=>openNat(false));
+$('natP').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';openNat(false);if(!f)return;
+  if(!S.snap&&S.filter==='none'){done([f]);return}
+  try{const b=await createImageBitmap(f);const sv=dz;dz=1;const cv=render(b,b.width,b.height,true);dz=sv;
+    done([new File([await toJpeg(cv)],'max-photo-'+Date.now()+'.jpg',{type:'image/jpeg'})])}catch(err){done([f])}});
+$('natV').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';openNat(false);if(f)done([f])});
 $('scrim').addEventListener('click',()=>openPro(false));
 $('proReset').addEventListener('click',async()=>{await start().catch(()=>{});openPro(false);say('رجع كل شي تلقائي')});
 // quick snap: open straight into the camera
