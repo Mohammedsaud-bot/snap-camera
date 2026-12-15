@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>كاميرا عالية الدقة</title>
+<meta name="claude:search" content="تطبيق كاميرا بسيط للجوال يصور صور وفيديو بكامل دقة كاميرا الجوال، ويعرض الدقة وحجم الملف، ثم يرسل الملف للسناب أو يحفظه. واجهة داكنة مثل تطبيقات الكاميرا مع زر تصوير دائري كبير.">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b0b0c;--card:#17171a;--ink:#f4f4f5;--mute:#a1a1aa;--y:#fffc00;--line:#2a2a2e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "IBM Plex Sans Arabic",system-ui,sans-serif;overflow-x:clip}
+button,label.btn{font:inherit;cursor:pointer;border:0;border-radius:999px;min-height:48px;padding:0 22px;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:600}
+button:focus-visible,label.btn:focus-within{outline:3px solid var(--y);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{padding:20px 18px 6px;max-width:640px;margin:auto}
+h1{font-size:30px;line-height:1.1;margin:0 0 4px}
+header p{margin:0;color:var(--mute);font-size:15px}
+</style>
+<header>
+<h1>كاميرا عالية الدقة</h1>
+<p>تصوّر بكامل دقة كاميرا جوالك، ثم ترسل للسناب أو تحفظ.</p>
+</header>
+
+<style>
+main{max-width:640px;margin:auto;padding:12px 18px 28px}
+.stage{background:var(--card);border:1px solid var(--line);border-radius:24px;aspect-ratio:3/4;display:grid;place-items:center;overflow:hidden;position:relative}
+.stage img,.stage video{width:100%;height:100%;object-fit:contain;background:#000}
+.empty{text-align:center;color:var(--mute);padding:24px}
+.empty svg{width:72px;height:72px;margin-bottom:8px}
+.info{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0;min-height:32px}
+.chip{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:3px 12px;font-size:14px;color:var(--mute)}
+.chip b{color:var(--ink)}
+.shoot{display:flex;justify-content:center;align-items:center;gap:28px;margin:22px 0 6px}
+.shutter{width:84px;height:84px;border-radius:50%;border:5px solid #fff;background:transparent;display:grid;place-items:center;padding:0}
+.shutter span{width:64px;height:64px;border-radius:50%;background:#fff;display:block}
+.shutter.vid span{background:#ff3b30}
+.cap{text-align:center;font-size:14px;color:var(--mute);margin-top:6px}
+.shoot input{position:absolute;width:1px;height:1px;opacity:0}
+.actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:18px}
+.snap{background:var(--y);color:#000}
+.save{background:#fff;color:#000}
+.again{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.actions [hidden]{display:none}
+.msg{min-height:24px;margin:10px 0 0;font-size:14px;color:var(--y);text-align:center}
+</style>
+<main>
+<div class="stage" id="stage">
+<div class="empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 8a2 2 0 0 1 2-2h2l1.5-2h7L17 6h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="4"/></svg><div>اضغط الزر الأبيض للصورة<br>أو الأحمر للفيديو</div></div>
+</div>
+<div class="info" id="info"></div>
+
+<div class="shoot">
+<div><label class="shutter" aria-label="صوّر صورة"><input id="ph" type="file" accept="image/*" capture="environment"><span></span></label><div class="cap">صورة</div></div>
+<div><label class="shutter vid" aria-label="صوّر فيديو"><input id="vd" type="file" accept="video/*" capture="environment"><span></span></label><div class="cap">فيديو</div></div>
+</div>
+
+<div class="actions" id="acts" hidden>
+<button class="snap" id="snap" hidden>أرسل للسناب</button>
+<button class="save" id="save">احفظ بالجوال</button>
+<button class="again" id="again">صوّر من جديد</button>
+</div>
+<p class="msg" id="msg" role="status"></p>
+</main>
+
+<style>
+.tips{max-width:640px;margin:auto;padding:0 18px 40px}
+.tips h2{font-size:20px;margin:0 0 10px}
+.tips ol{margin:0;padding-inline-start:20px;color:var(--mute)}
+.tips li{margin-bottom:8px}
+.tips b{color:var(--ink)}
+</style>
+<section class="tips">
+<h2>عشان تطلع بأعلى جودة</h2>
+<ol>
+<li>من إعدادات كاميرا جوالك ارفع <b>دقة الصورة لأعلى رقم</b> (مثل 50 أو 108 ميجا)، والفيديو على <b>4K</b>.</li>
+<li>نظّف العدسة، وصوّر بإضاءة قوية من قدّام الشي اللي تصوره.</li>
+<li>ثبّت يدك ثانية بعد الضغط، خصوصًا في الليل.</li>
+<li>السناب يضغط الملفات عند الإرسال، فالأفضل تحفظ نسخة أصلية بجوالك.</li>
+</ol>
+</section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const stage=$('stage'),info=$('info'),acts=$('acts'),msg=$('msg'),snapB=$('snap');
+let file=null,url=null,dl=null;
+if(window.claude&&claude.use)claude.use('downloads').then(d=>{dl=d}).catch(()=>{});
+const mb=n=>(n/1048576).toFixed(1)+' MB';
+const chip=(k,v)=>{const c=document.createElement('span');c.className='chip';c.append(k+' ');const b=document.createElement('b');b.textContent=v;c.append(b);info.append(c)};
+function show(f){
+  file=f;if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(f);
+  stage.textContent='';info.textContent='';msg.textContent='';
+  const isV=f.type.startsWith('video');
+  const el=document.createElement(isV?'video':'img');
+  el.src=url;if(isV){el.controls=true;el.playsInline=true}
+  stage.append(el);
+  chip('الحجم',mb(f.size));
+  if(isV)el.onloadedmetadata=()=>{chip('الدقة',el.videoWidth+'×'+el.videoHeight);chip('المدة',Math.round(el.duration)+' ث')};
+  else el.onload=()=>{chip('الدقة',el.naturalWidth+'×'+el.naturalHeight);chip('ميجابكسل',(el.naturalWidth*el.naturalHeight/1e6).toFixed(1))};
+  let can=false;try{can=!!(navigator.canShare&&navigator.canShare({files:[f]}))}catch(e){}
+  snapB.hidden=!can;acts.hidden=false;
+}
+for(const id of['ph','vd'])$(id).addEventListener('change',e=>{const f=e.target.files[0];if(f)show(f);e.target.value=''});
+snapB.addEventListener('click',async()=>{
+  try{await navigator.share({files:[file]});msg.textContent='اختر سناب شات من القائمة'}
+  catch(e){if(e.name!=='AbortError')msg.textContent='ما قدرت أفتح المشاركة، احفظ الملف وأرسله من السناب'}
+});
+$('save').addEventListener('click',async()=>{
+  const ext=(file.name.split('.').pop()||'jpg');
+  const name='camera-'+Date.now()+'.'+ext;
+  try{
+    if(dl){await dl.save({filename:name,data:file});msg.textContent='انحفظ ✓ افتح السناب وأرسله من الألبوم'}
+    else{const a=document.createElement('a');a.href=url;a.download=name;a.click();msg.textContent='انحفظ ✓'}
+  }catch(e){msg.textContent='ما انحفظ، جرّب مرة ثانية'}
+});
+$('again').addEventListener('click',()=>{$(file&&file.type.startsWith('video')?'vd':'ph').click()});
+}
+</script>
+</body>
+</html>
