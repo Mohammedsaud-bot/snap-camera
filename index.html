@@ -43,6 +43,9 @@ button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
 <div id="band" hidden><b>الإطار العرضي 16:9</b></div>
 <div id="focus"></div>
 <div id="flash"></div>
+<div id="level" hidden><i></i></div>
+<div id="count"></div>
+<div id="fname" class="glass"></div>
 <div id="zchip" class="glass">1.0×</div>
 </div>
 
@@ -63,6 +66,8 @@ button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
 <div class="col">
 <button class="ic glass" id="setB" aria-label="الإعدادات"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
 <button class="ic glass" id="torch" hidden aria-label="الفلاش"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></button>
+<button class="ic glass txt" id="proB" aria-label="تحكم احترافي">PRO</button>
+<button class="ic glass txt" id="timerB" aria-label="المؤقت"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/></svg><em id="tv"></em></button>
 <button class="ic glass" id="gridB" aria-label="الشبكة"><svg viewBox="0 0 24 24"><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg></button>
 <div id="meter"><i id="lvl"></i></div>
 </div>
@@ -89,11 +94,34 @@ button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
 .zrow{display:flex;justify-content:center;gap:8px;margin-bottom:10px;direction:ltr}
 .zrow button{min-width:42px;height:34px;border-radius:999px;background:var(--g);backdrop-filter:blur(12px);font-size:13px;font-weight:700;padding:0 10px}
 .zrow button.on{background:var(--y);color:#000}
+.fstrip{display:flex;gap:8px;overflow-x:auto;padding:0 4px 10px;scroll-snap-type:x proximity;scrollbar-width:none;direction:rtl}
+.fstrip::-webkit-scrollbar{display:none}
+.fstrip button{flex:none;scroll-snap-align:center;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:600;opacity:.75}
+.fstrip button i{width:44px;height:44px;border-radius:50%;border:2px solid #fff6;background:linear-gradient(135deg,#f6a,#fd5 45%,#4cf);display:block}
+.fstrip button.on{opacity:1;color:var(--y)}.fstrip button.on i{border-color:var(--y);border-width:3px}
+.ic.txt{font-weight:800;font-size:12px;position:relative}
+.ic em{position:absolute;bottom:-2px;inset-inline-end:-2px;font-style:normal;font-size:10px;background:var(--y);color:#000;border-radius:999px;padding:0 4px;font-weight:800}
+.ic em:empty{display:none}
+#level{position:absolute;left:15%;right:15%;top:50%;height:0;pointer-events:none}
+#level i{display:block;height:2px;background:#fff;box-shadow:0 0 4px #000;transition:background .2s}
+#level.ok i{background:var(--y)}
+#count{position:absolute;inset:0;display:grid;place-items:center;font-size:120px;font-weight:800;text-shadow:0 4px 20px #000;pointer-events:none}
+#count:empty{display:none}
+#fname{position:absolute;left:50%;top:22%;transform:translateX(-50%);padding:6px 16px;border-radius:999px;font-weight:700;opacity:0;transition:opacity .3s;pointer-events:none}
+#fname.on{opacity:1}
+.prow{padding:12px 0;border-bottom:1px solid #ffffff14}
+.prow label{display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px}
+.prow label b{color:var(--y);direction:ltr}
+.prow input[type=range]{width:100%;accent-color:var(--y);direction:ltr;height:30px}
+.prow .seg{justify-content:flex-start;direction:rtl}
+.reset{width:100%;min-height:48px;border-radius:999px;background:#ffffff1f;font-weight:700;margin-top:14px}
+.none{opacity:.7;font-size:14px;padding:10px 0}
 #lock{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 130px);font-size:13px;padding:8px 14px;border-radius:999px;font-weight:700}
 #msg{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 185px);border-radius:12px;padding:7px 16px;font-size:14px;white-space:nowrap;pointer-events:none;z-index:8}
 #msg:empty{display:none}
 </style>
 <div class="bottom">
+<div class="fstrip" id="fstrip"></div>
 <div class="zrow" id="zrow"></div>
 <div class="hint" id="hint">اضغط للصورة · اضغط مطوّل للفيديو · اسحب لفوق للتقريب</div>
 <div class="row">
@@ -133,6 +161,10 @@ button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
 <div class="opt sw"><div>مقاس السناب 9:16<small>الصورة والفيديو بالطول مثل كاميرا السناب</small></div><button class="tg" data-t="snap" aria-label="مقاس السناب"></button></div>
 <div class="opt sw"><div>نسخة عرضية إضافية<small>مع كل فيديو تتسجل نسخة 16:9 من نفس اللقطة</small></div><button class="tg" data-t="dual" aria-label="نسخة عرضية"></button></div>
 <div class="opt sw"><div>الأمامية مثل المراية<small>السيلفي يطلع مثل ما تشوفه</small></div><button class="tg" data-t="mirror" aria-label="مراية"></button></div>
+<div class="opt sw"><div>الوضع الليلي<small>يدمج 8 لقطات في صورة وحدة: أوضح وأقل تشويش في الظلام</small></div><button class="tg" data-t="night" aria-label="ليلي"></button></div>
+<div class="opt sw"><div>تصوير متتابع<small>الضغط المطوّل يصور صور متتالية بدل الفيديو</small></div><button class="tg" data-t="burst" aria-label="متتابع"></button></div>
+<div class="opt sw"><div>تعديل الميلان تلقائيًا<small>يعدّل الصورة إذا الجوال مايل، ويطلع لك خط استواء</small></div><button class="tg" data-t="autolevel" aria-label="تعديل الميلان"></button></div>
+<div class="opt sw"><div>فتح سريع<small>تفتح الكاميرا مباشرة بدون الشاشة الأولى</small></div><button class="tg" data-t="quick" aria-label="فتح سريع"></button></div>
 </div>
 
 <style>
@@ -148,6 +180,13 @@ button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
 #snap{flex:1;height:56px;border-radius:999px;background:var(--y);color:#000;font-weight:800;font-size:17px;display:flex;align-items:center;justify-content:center;gap:10px}
 #snap svg{width:22px;height:22px;fill:#000;transform:scaleX(-1)}
 </style>
+<div class="sheet" id="pro">
+<div class="grab"></div>
+<h2>تحكم احترافي</h2>
+<div id="proBody"></div>
+<button class="reset" id="proReset">رجّع كل شي تلقائي</button>
+</div>
+
 <div id="review" hidden>
 <div id="rmedia"></div>
 <div class="racts">
@@ -177,10 +216,13 @@ button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
 {
 const $=id=>document.getElementById(id),frame=$('frame'),vf=$('vf'),shut=$('shut');
 const store={get:k=>{try{return localStorage.getItem('cam2.'+k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem('cam2.'+k,v)}catch(e){}}};
-const S={res:'1080',fps:'30',br:'30',codec:'',snap:true,dual:false,mirror:true};
+const S={res:'1080',fps:'30',br:'30',codec:'',snap:true,dual:false,mirror:true,filter:'none',night:false,burst:false,autolevel:false,quick:true,timer:'0'};
 for(const k in S){const v=store.get(k);if(v!==null)S[k]=typeof S[k]==='boolean'?v==='1':v}
 let stream=null,track=null,caps={},facing='environment',recs=[],drawing=false,timer=0,t0=0,files=[],urls=[],torchOn=false,gridOn=false,actx=null,an=null,zoom=1,locked=false;
 const W={2160:3840,1080:1920,720:1280};
+const FILTERS=[['none','عادي',''],['hdr','HDR+','contrast(1.12) saturate(1.25) brightness(1.04)'],['vivid','حيوي','saturate(1.4) contrast(1.08)'],['warm','دافئ','sepia(.22) saturate(1.25) hue-rotate(-8deg)'],['cool','بارد','saturate(1.05) hue-rotate(14deg) brightness(1.03)'],['cine','سينمائي','contrast(1.22) saturate(.82) brightness(.95)'],['soft','ناعم','brightness(1.08) contrast(.9) saturate(.95)'],['film','فيلم قديم','sepia(.55) contrast(1.1) brightness(.96)'],['mono','أبيض وأسود','grayscale(1) contrast(1.18)'],['noir','نوار','grayscale(1) contrast(1.6) brightness(.9)'],['fade','باهت','contrast(.85) saturate(.7) brightness(1.1)'],['pop','بوب','saturate(1.8) contrast(1.15) hue-rotate(-5deg)']];
+const fstr=()=>{const f=FILTERS.find(f=>f[0]===S.filter);return f&&f[2]?f[2]:'none'};
+let tilt=0; // phone roll in degrees
 const ev=n=>Math.round(n/2)*2;
 const say=(t,ms=2200)=>{$('msg').textContent=t||'';clearTimeout(say.t);if(t)say.t=setTimeout(()=>$('msg').textContent='',ms)};
 const mb=n=>(n/1048576).toFixed(1)+' MB';
@@ -200,6 +242,8 @@ function paintSettings(){
   document.querySelectorAll('.tg').forEach(t=>t.classList.toggle('on',!!S[t.dataset.t]));
   frame.classList.toggle('snap',S.snap);
   $('band').hidden=!(S.snap&&S.dual);
+  $('level').hidden=!(S.autolevel||gridOn);$('tv').textContent=S.timer!=='0'?S.timer:'';$('timerB').classList.toggle('on',S.timer!=='0');
+  document.querySelectorAll('#fstrip button').forEach(b=>b.classList.toggle('on',b.dataset.f===S.filter));
   applyVfTransform();
   badge();
 }
@@ -249,13 +293,13 @@ document.querySelectorAll('.tg').forEach(t=>t.addEventListener('click',()=>{if(r
 
 $('flip').addEventListener('click',()=>{if(recs.length)return;facing=facing==='user'?'environment':'user';start().catch(()=>{})});
 $('torch').addEventListener('click',()=>{torchOn=!torchOn;$('torch').classList.toggle('on',torchOn);track.applyConstraints({advanced:[{torch:torchOn}]}).catch(()=>{})});
-$('gridB').addEventListener('click',()=>{gridOn=!gridOn;$('gridB').classList.toggle('on',gridOn);$('grid').hidden=!gridOn});
+$('gridB').addEventListener('click',()=>{gridOn=!gridOn;$('gridB').classList.toggle('on',gridOn);$('grid').hidden=!gridOn;paintSettings()});
 
 // pinch zoom, tap to focus, double tap to flip
 const pts=new Map();let pinch0=0,zoom0=1,moved=false,lastTap=0;
 const zMin=()=>caps.zoom?caps.zoom.min:1,zMax=()=>caps.zoom?Math.min(caps.zoom.max,10):5;
 let dz=1; // digital zoom when the camera has no hardware zoom
-function applyVfTransform(){const m=facing==='user'&&S.mirror?' scaleX(-1)':'';vf.style.transform='scale('+dz+')'+m}
+function applyVfTransform(){const m=facing==='user'&&S.mirror?' scaleX(-1)':'';vf.style.transform='scale('+dz+')'+m;vf.style.filter=fstr()}
 function zrow(){
   const r=$('zrow');r.textContent='';const mx=zMax(),opts=[zMin(),2,3,5,10].filter((v,i,a)=>v<=mx&&a.indexOf(v)===i&&(i===0||v>zMin()));
   for(const v of opts){const b=document.createElement('button');b.dataset.z=v;b.textContent=(Math.round(v*10)/10)+'×';b.addEventListener('pointerdown',e=>{e.preventDefault();setZoom(v)});r.append(b)}
@@ -265,9 +309,11 @@ function markZ(){let best=null;$('zrow').querySelectorAll('button').forEach(b=>{
 function setZoom(z){zoom=Math.min(zMax(),Math.max(zMin(),z));
   if(caps.zoom){dz=1;track.applyConstraints({advanced:[{zoom}]}).catch(()=>{})}else{dz=zoom;applyVfTransform()}
   markZ();const c=$('zchip');c.textContent=zoom.toFixed(1)+'×';c.classList.add('on');clearTimeout(setZoom.t);setZoom.t=setTimeout(()=>c.classList.remove('on'),900)}
-frame.addEventListener('pointerdown',e=>{pts.set(e.pointerId,e);if(pts.size===1)moved=false;if(pts.size===2){const[a,b]=[...pts.values()];pinch0=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);zoom0=zoom;moved=true}});
+let swipe0=null;
+frame.addEventListener('pointerdown',e=>{pts.set(e.pointerId,e);if(pts.size===1){moved=false;swipe0={x:e.clientX,y:e.clientY}}else swipe0=null;if(pts.size===2){const[a,b]=[...pts.values()];pinch0=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);zoom0=zoom;moved=true}});
 frame.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;pts.set(e.pointerId,e);if(pts.size===2&&pinch0){const[a,b]=[...pts.values()];setZoom(zoom0*Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)/pinch0)}});
-frame.addEventListener('pointerup',e=>{const single=pts.size===1&&!moved;pts.delete(e.pointerId);if(pts.size<2)pinch0=0;if(single)tapAt(e)});
+frame.addEventListener('pointerup',e=>{const st=pts.get(e.pointerId);if(pts.size===1&&!moved&&swipe0&&Math.abs(e.clientX-swipe0.x)>60&&Math.abs(e.clientX-swipe0.x)>Math.abs(e.clientY-swipe0.y)*1.5){pts.delete(e.pointerId);stepFilter(e.clientX<swipe0.x?1:-1);return}
+  const single=pts.size===1&&!moved;pts.delete(e.pointerId);if(pts.size<2)pinch0=0;if(single)tapAt(e)});
 frame.addEventListener('pointercancel',e=>{pts.delete(e.pointerId);pinch0=0});
 function tapAt(e){
   const now=Date.now();if(now-lastTap<300){lastTap=0;$('flip').click();return}lastTap=now;
@@ -280,29 +326,52 @@ function tapAt(e){
 }
 
 // photo
+const nextFrame=()=>new Promise(r=>vf.requestVideoFrameCallback?vf.requestVideoFrameCallback(()=>r()):requestAnimationFrame(()=>r()));
+async function stackFrames(n){ // night mode: average n frames to cut noise
+  const cv=document.createElement('canvas');cv.width=vf.videoWidth;cv.height=vf.videoHeight;const x=cv.getContext('2d');
+  for(let i=0;i<n;i++){await nextFrame();x.globalAlpha=1/(i+1);x.drawImage(vf,0,0)}
+  return cv;
+}
+// draw source into the final picture: snap crop, zoom, filter, level, mirror
+function render(src,sw,sh){
+  const mir=facing==='user'&&S.mirror,c=S.snap?crop916(sw,sh):{x:0,y:0,w:sw,h:sh},cv=document.createElement('canvas');cv.width=c.w;cv.height=c.h;
+  const x=cv.getContext('2d');x.filter=fstr();
+  x.translate(c.w/2,c.h/2);
+  const a=S.autolevel&&Math.abs(tilt)<25?tilt*Math.PI/180:0;
+  if(a){const r=c.w/c.h,k=Math.max(Math.cos(Math.abs(a))+Math.sin(Math.abs(a))/r,Math.cos(Math.abs(a))+Math.sin(Math.abs(a))*r);x.rotate(a);x.scale(k,k)}
+  if(mir)x.scale(-1,1);
+  const w=c.w/dz,h=c.h/dz;x.drawImage(src,c.x+(c.w-w)/2,c.y+(c.h-h)/2,w,h,-c.w/2,-c.h/2,c.w,c.h);
+  return cv;
+}
+const toJpeg=cv=>new Promise(r=>cv.toBlob(r,'image/jpeg',.95));
+const flashFx=()=>{const fl=$('flash');fl.style.opacity=.7;setTimeout(()=>fl.style.opacity=0,120)};
 async function photo(){
-  const fl=$('flash');fl.style.opacity=.7;setTimeout(()=>fl.style.opacity=0,120);
-  let blob=null;const mir=facing==='user'&&S.mirror;
-  if('ImageCapture' in window&&!mir){
-    try{const ic=new ImageCapture(track);let o={};try{const pc=await ic.getPhotoCapabilities();if(pc.imageWidth)o={imageWidth:pc.imageWidth.max,imageHeight:pc.imageHeight.max}}catch(e){}blob=await ic.takePhoto(o)}catch(e){blob=null}
-  }
+  flashFx();
   let src=vf,sw=vf.videoWidth,sh=vf.videoHeight;
-  if(blob){try{src=await createImageBitmap(blob);sw=src.width;sh=src.height}catch(e){src=vf;sw=vf.videoWidth;sh=vf.videoHeight}}
-  // keep orientation the same as the preview
-  if(src!==vf&&(sw>sh)!==(vf.videoWidth>vf.videoHeight)){src=vf;sw=vf.videoWidth;sh=vf.videoHeight}
-  const c=S.snap?crop916(sw,sh):{x:0,y:0,w:sw,h:sh},cv=document.createElement('canvas');cv.width=c.w;cv.height=c.h;
-  const x=cv.getContext('2d');if(mir){x.translate(c.w,0);x.scale(-1,1)}
-  {const w=c.w/dz,h=c.h/dz;x.drawImage(src,c.x+(c.w-w)/2,c.y+(c.h-h)/2,w,h,0,0,c.w,c.h)}
-  const out=await new Promise(r=>cv.toBlob(r,'image/jpeg',.95));
+  if(S.night){say('ثبّت الجوال…',1500);src=await stackFrames(8)}
+  else if('ImageCapture' in window){
+    try{const ic=new ImageCapture(track);let o={};try{const pc=await ic.getPhotoCapabilities();if(pc.imageWidth)o={imageWidth:pc.imageWidth.max,imageHeight:pc.imageHeight.max}}catch(e){}
+      const b=await createImageBitmap(await ic.takePhoto(o));
+      if((b.width>b.height)===(sw>sh)){src=b;sw=b.width;sh=b.height}
+    }catch(e){}
+  }
+  const out=await toJpeg(render(src,sw,sh));
   done([new File([out],'snap-photo-'+Date.now()+'.jpg',{type:'image/jpeg'})]);
 }
+// burst: fast frames while holding
+let burstT=0,burstJobs=[];
+function startBurst(){burstJobs=[];const shot=()=>{if(burstJobs.length>=40){stopBurst();return}flashFx();burstJobs.push(toJpeg(render(vf,vf.videoWidth,vf.videoHeight)));$('rect').textContent=burstJobs.length+' صورة'};$('rec').hidden=false;shot();burstT=setInterval(shot,170);return true}
+async function stopBurst(){clearInterval(burstT);burstT=0;$('rec').hidden=true;const bs=await Promise.all(burstJobs);if(bs.length)done(bs.map((b,i)=>new File([b],'burst-'+Date.now()+'-'+(i+1)+'.jpg',{type:'image/jpeg'})))}
+// timer
+function countdown(n,fn){const c=$('count');let k=n;c.textContent=k;const t=setInterval(()=>{k--;if(k<=0){clearInterval(t);c.textContent='';fn()}else c.textContent=k;if(navigator.vibrate)navigator.vibrate(15)},1000)}
+function takePhoto(){const n=+S.timer;if(n)countdown(n,photo);else photo()}
 
 // video
 function cropStream(c){
   const cv=document.createElement('canvas');cv.width=c.w;cv.height=c.h;
   const x=cv.getContext('2d',{alpha:false,desynchronized:true});
   if(facing==='user'&&S.mirror){x.translate(c.w,0);x.scale(-1,1)}
-  const draw=()=>{if(!drawing)return;const w=c.w/dz,h=c.h/dz;x.drawImage(vf,c.x+(c.w-w)/2,c.y+(c.h-h)/2,w,h,0,0,c.w,c.h);vf.requestVideoFrameCallback?vf.requestVideoFrameCallback(draw):requestAnimationFrame(draw)};
+  const draw=()=>{if(!drawing)return;const w=c.w/dz,h=c.h/dz;x.filter=fstr();x.drawImage(vf,c.x+(c.w-w)/2,c.y+(c.h-h)/2,w,h,0,0,c.w,c.h);vf.requestVideoFrameCallback?vf.requestVideoFrameCallback(draw):requestAnimationFrame(draw)};
   drawing=true;draw();
   const cs=cv.captureStream(+S.fps);stream.getAudioTracks().forEach(a=>cs.addTrack(a));return cs;
 }
@@ -316,7 +385,7 @@ function recorder(ms,tag,list){
 function startRec(){
   const out=[],vw=vf.videoWidth,vh=vf.videoHeight;recs=[];
   try{
-    const needCanvas=S.snap||(facing==='user'&&S.mirror)||!caps.zoom;
+    const needCanvas=S.snap||(facing==='user'&&S.mirror)||!caps.zoom||S.filter!=='none';
     recs.push(recorder(needCanvas?cropStream(S.snap?crop916(vw,vh):{x:0,y:0,w:vw,h:vh}):stream,S.snap?'snap':'video',out));
     if(S.dual)recs.push(recorder(cropStream(crop169(vw,vh)),'wide',out));
     recs.forEach(r=>r.start(1000));
@@ -339,13 +408,14 @@ shut.addEventListener('pointerdown',e=>{
   if(!track)return;e.preventDefault();
   if(recs.length){if(!holding)stopRec();return}
   try{shut.setPointerCapture(e.pointerId)}catch(_){}sy0=e.clientY;sz0=zoom;
-  holding=false;holdT=setTimeout(()=>{holdT=0;holding=startRec();if(holding){$('lock').hidden=false;if(navigator.vibrate)navigator.vibrate(30)}},320);
+  holding=false;holdT=setTimeout(()=>{holdT=0;if(S.burst){holding=startBurst();return}holding=startRec();if(holding){$('lock').hidden=false;if(navigator.vibrate)navigator.vibrate(30)}},320);
 });
 shut.addEventListener('pointerup',()=>{
-  if(holdT){clearTimeout(holdT);holdT=0;photo();return}
+  if(holdT){clearTimeout(holdT);holdT=0;takePhoto();return}
+  if(burstT){holding=false;stopBurst();return}
   if(holding){holding=false;if(!locked)stopRec()}
 });
-shut.addEventListener('pointercancel',()=>{if(holdT){clearTimeout(holdT);holdT=0}if(holding&&!locked){holding=false;stopRec()}});
+shut.addEventListener('pointercancel',()=>{if(holdT){clearTimeout(holdT);holdT=0}if(burstT){holding=false;stopBurst();return}if(holding&&!locked){holding=false;stopRec()}});
 $('lock').addEventListener('pointerdown',e=>{e.preventDefault();locked=true;holding=false;$('lock').hidden=true;say('التسجيل مستمر، اضغط الزر للإيقاف')});
 
 // review
@@ -362,7 +432,7 @@ function openReview(){
     const fig=document.createElement('figure'),isV=f.type.startsWith('video'),el=document.createElement(isV?'video':'img');
     el.src=urls[i];if(isV){el.controls=true;el.playsInline=true;el.loop=true;el.autoplay=true;el.muted=i>0}
     const cap=document.createElement('figcaption');cap.textContent=mb(f.size);
-    const add=(w,h)=>{cap.textContent='\u2066'+w+'×'+h+' · '+mb(f.size)+'\u2069'+(files.length>1?(i?' · النسخة العرضية':' · نسخة السناب ← اسحب للعرضية'):'')};
+    const add=(w,h)=>{cap.textContent='\u2066'+w+'×'+h+' · '+mb(f.size)+'\u2069'+(files.length>1?(files[0].name.startsWith('burst')?' · '+(i+1)+'/'+files.length:(i?' · النسخة العرضية':' · نسخة السناب ← اسحب للعرضية')):'')};
     if(isV)el.onloadedmetadata=()=>add(el.videoWidth,el.videoHeight);else el.onload=()=>add(el.naturalWidth,el.naturalHeight);
     fig.append(el,cap);m.append(fig);
   });
@@ -371,13 +441,61 @@ function openReview(){
 $('thumb').addEventListener('click',openReview);
 $('close').addEventListener('click',()=>{$('review').hidden=true;$('rmedia').textContent=''});
 $('snap').addEventListener('click',async()=>{
-  const fs=[files[0]];let can=false;try{can=!!(navigator.canShare&&navigator.canShare({files:fs}))}catch(e){}
+  const m=$('rmedia'),idx=Math.round(m.scrollLeft/Math.max(1,m.clientWidth))*(getComputedStyle(m).direction==='rtl'?-1:1);
+  const fs=[files[Math.min(files.length-1,Math.max(0,idx))]];let can=false;try{can=!!(navigator.canShare&&navigator.canShare({files:fs}))}catch(e){}
   if(!can){say('المشاركة غير متاحة، احفظ وأرسل من السناب',3000);return}
   try{await navigator.share({files:fs})}catch(e){if(e.name!=='AbortError')say('ما انفتحت المشاركة')}
 });
 $('save').addEventListener('click',()=>{files.forEach((f,i)=>{const a=document.createElement('a');a.href=urls[i];a.download=f.name;document.body.append(a);a.click();a.remove()});say('انحفظ في التنزيلات ✓')});
 
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&recs.length)stopRec()});
+// filter strip + swipe
+function buildFilters(){const st=$('fstrip');st.textContent='';for(const [k,n,f] of FILTERS){const b=document.createElement('button');b.dataset.f=k;const i=document.createElement('i');i.style.filter=f||'none';b.append(i,n);b.addEventListener('click',()=>setFilter(k));st.append(b)}}
+function setFilter(k){S.filter=k;store.set('filter',k);paintSettings();const n=FILTERS.find(f=>f[0]===k)[1],c=$('fname');c.textContent=n;c.classList.add('on');clearTimeout(setFilter.t);setFilter.t=setTimeout(()=>c.classList.remove('on'),900);const b=$('fstrip').querySelector('.on');if(b)b.scrollIntoView({inline:'center',block:'nearest',behavior:'smooth'})}
+function stepFilter(d){if(recs.length&&!S.snap&&S.filter==='none')return;const i=FILTERS.findIndex(f=>f[0]===S.filter);setFilter(FILTERS[(i+d+FILTERS.length)%FILTERS.length][0])}
+buildFilters();
+// timer
+$('timerB').addEventListener('click',()=>{S.timer=S.timer==='0'?'3':S.timer==='3'?'10':'0';store.set('timer',S.timer);paintSettings();say(S.timer==='0'?'المؤقت مطفي':'مؤقت '+S.timer+' ثواني')});
+// level from the accelerometer
+addEventListener('devicemotion',e=>{const g=e.accelerationIncludingGravity;if(!g||g.x==null)return;const t=Math.atan2(-g.x,g.y)*180/Math.PI;tilt=tilt*.8+t*.2;
+  const l=$('level');if(l.hidden)return;l.firstElementChild.style.transform='rotate('+(-tilt)+'deg)';l.classList.toggle('ok',Math.abs(tilt)<1.5)});
+// PRO manual controls (only what this phone exposes to Chrome)
+function cap(k){return caps[k]}
+function applyC(c){return track.applyConstraints({advanced:[c]}).catch(()=>say('جوالك رفض هالإعداد'))}
+function slider(label,key,fmt,make){const r=caps[key];if(!r||r.max===undefined||r.max<=r.min)return null;const cur=track.getSettings()[key];
+  const d=document.createElement('div');d.className='prow';const l=document.createElement('label');const t=document.createElement('span');t.textContent=label;const b=document.createElement('b');b.textContent=fmt(cur??r.min);l.append(t,b);
+  const i=document.createElement('input');i.type='range';i.min=r.min;i.max=r.max;i.step=r.step||((r.max-r.min)/100);i.value=cur??r.min;
+  i.addEventListener('input',()=>{b.textContent=fmt(+i.value);applyC(make(+i.value))});d.append(l,i);return d}
+function segRow(label,opts){const d=document.createElement('div');d.className='prow';const l=document.createElement('label');l.textContent=label;const g=document.createElement('div');g.className='seg';
+  for(const [n,c] of opts){const b=document.createElement('button');b.textContent=n;b.addEventListener('click',()=>{g.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));applyC(c)});g.append(b)}d.append(l,g);return d}
+function buildPro(){
+  const body=$('proBody');body.textContent='';const add=n=>n&&body.append(n);
+  add(slider('تعويض الإضاءة (EV)','exposureCompensation',v=>(v>0?'+':'')+(+v).toFixed(1),v=>({exposureCompensation:v})));
+  const em=cap('exposureMode')||[];
+  if(em.includes('manual'))add(segRow('قفل الإضاءة (AE)',[['تلقائي',{exposureMode:'continuous'}],['قفل',{exposureMode:'manual'}]]));
+  add(slider('ISO','iso',v=>Math.round(v),v=>({exposureMode:'manual',iso:v})));
+  add(slider('سرعة الغالق','exposureTime',v=>'1/'+Math.max(1,Math.round(10000/v)),v=>({exposureMode:'manual',exposureTime:v})));
+  const wb=cap('whiteBalanceMode')||[];
+  if(wb.includes('manual')&&cap('colorTemperature')){
+    add(segRow('توازن الأبيض',[['تلقائي',{whiteBalanceMode:'continuous'}],['شمس',{whiteBalanceMode:'manual',colorTemperature:5500}],['غيوم',{whiteBalanceMode:'manual',colorTemperature:6500}],['لمبة',{whiteBalanceMode:'manual',colorTemperature:3200}],['فلورسنت',{whiteBalanceMode:'manual',colorTemperature:4000}]]));
+    add(slider('حرارة اللون (كلفن)','colorTemperature',v=>Math.round(v)+'K',v=>({whiteBalanceMode:'manual',colorTemperature:v})));
+  }
+  const fm=cap('focusMode')||[];
+  if(fm.length>1)add(segRow('وضع التركيز',[...(fm.includes('continuous')?[['تلقائي مستمر',{focusMode:'continuous'}]]:[]),...(fm.includes('single-shot')?[['مرة وحدة',{focusMode:'single-shot'}]]:[]),...(fm.includes('manual')?[['قفل',{focusMode:'manual'}]]:[])]));
+  add(slider('تركيز يدوي','focusDistance',v=>(+v).toFixed(2)+' m',v=>({focusMode:'manual',focusDistance:v})));
+  add(slider('السطوع','brightness',v=>Math.round(v),v=>({brightness:v})));
+  add(slider('التباين','contrast',v=>Math.round(v),v=>({contrast:v})));
+  add(slider('التشبع','saturation',v=>Math.round(v),v=>({saturation:v})));
+  add(slider('الحدة','sharpness',v=>Math.round(v),v=>({sharpness:v})));
+  if(!body.children.length){const n=document.createElement('p');n.className='none';n.textContent='كروم ما يعطي تحكم يدوي في كاميرا جوالك. الفلاتر وHDR+ والوضع الليلي شغالة.';body.append(n)}
+}
+const openPro=o=>{if(o)buildPro();$('pro').classList.toggle('open',o);$('scrim').hidden=!o};
+$('proB').addEventListener('click',()=>openPro(true));
+$('scrim').addEventListener('click',()=>openPro(false));
+$('proReset').addEventListener('click',async()=>{await start().catch(()=>{});openPro(false);say('رجع كل شي تلقائي')});
+// quick snap: open straight into the camera
+if(S.quick&&navigator.permissions)navigator.permissions.query({name:'camera'}).then(p=>{if(p.state==='granted')$('go').click()}).catch(()=>{});
+
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 paintSettings();
 }
