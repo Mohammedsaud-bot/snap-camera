@@ -155,11 +155,11 @@ button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
 <div class="sheet" id="sets">
 <div class="grab"></div>
 <h2>الإعدادات</h2>
-<div class="opt"><span>الدقة</span><div class="seg" data-k="res"><button data-v="720">720p</button><button data-v="1080">1080p</button><button data-v="2160">4K</button></div></div>
+<div class="opt"><span>دقة التصوير (في وضع السناب تنصغّر لـ1080×1920، وكل ما كانت أعلى صار الناتج أوضح)</span><div class="seg" data-k="res"><button data-v="720">720p</button><button data-v="1080">1080p</button><button data-v="2160">4K</button></div></div>
 <div class="opt"><span>الإطارات بالثانية</span><div class="seg" data-k="fps"><button data-v="24">24</button><button data-v="30">30</button><button data-v="60">60</button></div></div>
-<div class="opt"><span>جودة الفيديو (معدل البت)</span><div class="seg" data-k="br"><button data-v="16">16</button><button data-v="30">30</button><button data-v="50">50</button><button data-v="80">80 Mbps</button></div></div>
+<div class="opt"><span>جودة الفيديو (معدل البت)</span><div class="seg" data-k="br"><button data-v="16">16</button><button data-v="20">20</button><button data-v="30">30</button><button data-v="50">50</button><button data-v="80">80 Mbps</button></div></div>
 <div class="opt"><span>الترميز</span><div class="seg" data-k="codec" id="codecs"></div></div>
-<div class="opt sw"><div>مقاس السناب 9:16<small>الصورة والفيديو بالطول مثل كاميرا السناب</small></div><button class="tg" data-t="snap" aria-label="مقاس السناب"></button></div>
+<div class="opt sw"><div>مقاس السناب 1080×1920<small>نفس مقاس السناب بالضبط، من تصوير بدقة أعلى عشان يطلع أوضح</small></div><button class="tg" data-t="snap" aria-label="مقاس السناب"></button></div>
 <div class="opt sw"><div>نسخة عرضية إضافية<small>مع كل فيديو تتسجل نسخة 16:9 من نفس اللقطة</small></div><button class="tg" data-t="dual" aria-label="نسخة عرضية"></button></div>
 <div class="opt sw"><div>الأمامية مثل المراية<small>السيلفي يطلع مثل ما تشوفه</small></div><button class="tg" data-t="mirror" aria-label="مراية"></button></div>
 <div class="opt sw"><div>الوضع الليلي<small>يدمج 8 لقطات في صورة وحدة: أوضح وأقل تشويش في الظلام</small></div><button class="tg" data-t="night" aria-label="ليلي"></button></div>
@@ -226,7 +226,8 @@ button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
 {
 const $=id=>document.getElementById(id),frame=$('frame'),vf=$('vf'),shut=$('shut');
 const store={get:k=>{try{return localStorage.getItem('cam2.'+k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem('cam2.'+k,v)}catch(e){}}};
-const S={res:'1080',fps:'30',br:'50',codec:'',snap:true,dual:false,mirror:true,filter:'none',night:false,burst:false,autolevel:false,quick:true,timer:'0'};
+const S={res:'2160',fps:'30',br:'20',codec:'',snap:true,dual:false,mirror:true,filter:'none',night:false,burst:false,autolevel:false,quick:true,timer:'0'};
+if(store.get('ver')!=='3'){store.set('ver','3');store.set('res','2160');store.set('snap','1');store.set('br','20')}
 for(const k in S){const v=store.get(k);if(v!==null)S[k]=typeof S[k]==='boolean'?v==='1':v}
 let stream=null,track=null,caps={},facing='environment',recs=[],drawing=false,timer=0,t0=0,files=[],urls=[],torchOn=false,gridOn=false,actx=null,an=null,zoom=1,locked=false;
 const W={2160:3840,1080:1920,720:1280};
@@ -245,7 +246,8 @@ if(![...$('codecs').children].some(b=>b.dataset.v===S.codec))S.codec=$('codecs')
 // 9:16 = what Snapchat shows
 function crop916(sw,sh){if(sw/sh>9/16){const w=ev(sh*9/16);return{x:(sw-w)/2,y:0,w,h:sh}}const h=ev(sw*16/9);return{x:0,y:(sh-h)/2,w:sw,h}}
 function crop169(sw,sh){if(sw/sh<16/9){const h=ev(sw*9/16);return{x:0,y:(sh-h)/2,w:sw,h}}const w=ev(sh*16/9);return{x:(sw-w)/2,y:0,w,h:sh}}
-const outSize=(vw,vh)=>S.snap?crop916(vw,vh):{w:vw,h:vh};
+const SW=1080,SH=1920;
+const outSize=(vw,vh)=>S.snap?{w:SW,h:SH}:{w:vw,h:vh};
 
 function paintSettings(){
   document.querySelectorAll('.seg').forEach(g=>g.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===S[g.dataset.k])));
@@ -261,7 +263,7 @@ function badge(){
   const vw=vf.videoWidth,vh=vf.videoHeight;if(!vw){$('bt').textContent='—';return}
   const o=outSize(vw,vh),f=Math.round((track&&track.getSettings().frameRate)||+S.fps);
   const q=Math.max(o.w,o.h)>=3000?'4K':Math.min(o.w,o.h)>=1000?'FHD':'HD';
-  $('bt').textContent=q+' · '+o.w+'×'+o.h+' · '+f+'fps';
+  $('bt').textContent=S.snap?'SNAP '+SW+'×'+SH+' · '+f+'fps · مصدر '+(Math.max(vw,vh)>=3000?'4K':Math.max(vw,vh)>=2400?'2K':Math.min(vw,vh)+'p'):q+' · '+o.w+'×'+o.h+' · '+f+'fps';
 }
 
 async function start(){
@@ -344,14 +346,19 @@ async function stackFrames(n){ // night mode: average n frames to cut noise
 }
 // draw source into the final picture: snap crop, zoom, filter, level, mirror
 function render(src,sw,sh,nat){
-  const mir=!nat&&facing==='user'&&S.mirror,c=S.snap?crop916(sw,sh):{x:0,y:0,w:sw,h:sh},cv=document.createElement('canvas');cv.width=c.w;cv.height=c.h;
+  const mir=!nat&&facing==='user'&&S.mirror,c=S.snap?crop916(sw,sh):{x:0,y:0,w:sw,h:sh},cv=document.createElement('canvas');
+  const ow=S.snap?SW:c.w,oh=S.snap?SH:c.h;cv.width=ow;cv.height=oh;
   const x=cv.getContext('2d');x.filter=fstr();x.imageSmoothingQuality='high';
-  x.translate(c.w/2,c.h/2);
+  x.translate(ow/2,oh/2);
   const a=!nat&&S.autolevel&&Math.abs(tilt)<25?tilt*Math.PI/180:0;
-  if(a){const r=c.w/c.h,k=Math.max(Math.cos(Math.abs(a))+Math.sin(Math.abs(a))/r,Math.cos(Math.abs(a))+Math.sin(Math.abs(a))*r);x.rotate(a);x.scale(k,k)}
+  if(a){const r=ow/oh,k=Math.max(Math.cos(Math.abs(a))+Math.sin(Math.abs(a))/r,Math.cos(Math.abs(a))+Math.sin(Math.abs(a))*r);x.rotate(a);x.scale(k,k)}
   if(mir)x.scale(-1,1);
-  const w=c.w/dz,h=c.h/dz;x.drawImage(src,c.x+(c.w-w)/2,c.y+(c.h-h)/2,w,h,-c.w/2,-c.h/2,c.w,c.h);
+  const w=c.w/dz,h=c.h/dz;x.drawImage(src,c.x+(c.w-w)/2,c.y+(c.h-h)/2,w,h,-ow/2,-oh/2,ow,oh);
   return cv;
+}
+function washedOut(img){ // true if the picture is almost all white
+  try{const c=document.createElement('canvas');c.width=32;c.height=32;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0,32,32);
+    const d=x.getImageData(0,0,32,32).data;let s=0;for(let i=0;i<d.length;i+=4)s+=(d[i]+d[i+1]+d[i+2])/3;return s/(d.length/4)>235}catch(e){return false}
 }
 const toJpeg=(cv,q=.98)=>new Promise(r=>cv.toBlob(r,'image/jpeg',q));
 const flashFx=()=>{const fl=$('flash');fl.style.opacity=.7;setTimeout(()=>fl.style.opacity=0,120)};
@@ -359,10 +366,12 @@ async function photo(){
   flashFx();
   let src=vf,sw=vf.videoWidth,sh=vf.videoHeight;
   if(S.night){say('ثبّت الجوال…',1500);src=await stackFrames(8)}
-  else if('ImageCapture' in window){
+  // In Snapchat mode the 4K live frame is already bigger than 1080x1920, so use it:
+  // on many Android phones takePhoto() fires before exposure settles and returns a white picture.
+  else if(!S.snap&&'ImageCapture' in window){
     try{const ic=new ImageCapture(track);let o={};try{const pc=await ic.getPhotoCapabilities();if(pc.imageWidth)o={imageWidth:pc.imageWidth.max,imageHeight:pc.imageHeight.max}}catch(e){}
       const b=await createImageBitmap(await ic.takePhoto(o));
-      if((b.width>b.height)===(sw>sh)){src=b;sw=b.width;sh=b.height}
+      if((b.width>b.height)===(sw>sh)&&!washedOut(b)){src=b;sw=b.width;sh=b.height}
     }catch(e){}
   }
   const out=await toJpeg(render(src,sw,sh));
@@ -377,11 +386,12 @@ function countdown(n,fn){const c=$('count');let k=n;c.textContent=k;const t=setI
 function takePhoto(){const n=+S.timer;if(n)countdown(n,photo);else photo()}
 
 // video
-function cropStream(c){
-  const cv=document.createElement('canvas');cv.width=c.w;cv.height=c.h;
-  const x=cv.getContext('2d',{alpha:false,desynchronized:true});
-  if(facing==='user'&&S.mirror){x.translate(c.w,0);x.scale(-1,1)}
-  const draw=()=>{if(!drawing)return;const w=c.w/dz,h=c.h/dz;x.filter=fstr();x.drawImage(vf,c.x+(c.w-w)/2,c.y+(c.h-h)/2,w,h,0,0,c.w,c.h);vf.requestVideoFrameCallback?vf.requestVideoFrameCallback(draw):requestAnimationFrame(draw)};
+function cropStream(c,ow,oh){
+  ow=ow||c.w;oh=oh||c.h;
+  const cv=document.createElement('canvas');cv.width=ow;cv.height=oh;
+  const x=cv.getContext('2d',{alpha:false,desynchronized:true});x.imageSmoothingQuality='high';
+  if(facing==='user'&&S.mirror){x.translate(ow,0);x.scale(-1,1)}
+  const draw=()=>{if(!drawing)return;const w=c.w/dz,h=c.h/dz;x.filter=fstr();x.drawImage(vf,c.x+(c.w-w)/2,c.y+(c.h-h)/2,w,h,0,0,ow,oh);vf.requestVideoFrameCallback?vf.requestVideoFrameCallback(draw):requestAnimationFrame(draw)};
   drawing=true;draw();
   const cs=cv.captureStream(+S.fps);stream.getAudioTracks().forEach(a=>cs.addTrack(a));return cs;
 }
@@ -398,7 +408,7 @@ function startRec(){
   const out=[],vw=vf.videoWidth,vh=vf.videoHeight;recs=[];
   try{
     const needCanvas=S.snap||(facing==='user'&&S.mirror)||!caps.zoom||S.filter!=='none';
-    recs.push(recorder(needCanvas?cropStream(S.snap?crop916(vw,vh):{x:0,y:0,w:vw,h:vh}):stream,S.snap?'snap':'video',out));
+    recs.push(recorder(needCanvas?(S.snap?cropStream(crop916(vw,vh),SW,SH):cropStream({x:0,y:0,w:vw,h:vh})):stream,S.snap?'snap':'video',out));
     if(S.dual)recs.push(recorder(cropStream(crop169(vw,vh)),'wide',out));
     recs.forEach(r=>r.start(1000));
   }catch(e){recs=[];drawing=false;say('التسجيل بهالإعدادات غير مدعوم، غيّر الترميز أو الدقة',3500);return false}
