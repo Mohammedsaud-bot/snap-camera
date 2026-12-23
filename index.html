@@ -507,6 +507,23 @@ $('snap').addEventListener('click',async()=>{
 });
 $('save').addEventListener('click',()=>{files.forEach((f,i)=>{const a=document.createElement('a');a.href=urls[i];a.download=f.name;document.body.append(a);a.click();a.remove()});say('انحفظ في التنزيلات ✓')});
 
+// hardware buttons: volume keys and Bluetooth selfie remotes. Tap = photo, hold = video.
+{
+  const isKey=e=>['AudioVolumeUp','AudioVolumeDown','VolumeUp','VolumeDown'].includes(e.key)||[24,25,174,175,183,182].includes(e.keyCode)||((e.key==='Enter'||e.key===' ')&&!document.activeElement.closest('button,input,.sheet'));
+  let kt=0,kHold=false,kDown=false,told=false;
+  addEventListener('keydown',e=>{
+    if(!isKey(e)||!track||!$('review').hidden)return;e.preventDefault();
+    if(!told){told=true;say('زر الصوت شغّال ✓',1500)}
+    if(kDown)return;kDown=true;
+    if(recs.length&&!kHold){stopRec();kt=0;return}
+    kt=setTimeout(()=>{kt=0;kHold=S.burst?startBurst():startRec()},350);
+  },true);
+  addEventListener('keyup',e=>{
+    if(!isKey(e))return;e.preventDefault();if(!kDown)return;kDown=false;
+    if(kt){clearTimeout(kt);kt=0;takePhoto();return}
+    if(kHold){kHold=false;if(burstT)stopBurst();else stopRec()}
+  },true);
+}
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&recs.length)stopRec()});
 // filter strip + swipe
 function buildFilters(){const st=$('fstrip');st.textContent='';for(const [k,n,f] of FILTERS){const b=document.createElement('button');b.dataset.f=k;const i=document.createElement('i');i.style.filter=f||'none';b.append(i,n);b.addEventListener('click',()=>setFilter(k));st.append(b)}}
