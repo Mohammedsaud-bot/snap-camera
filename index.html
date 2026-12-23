@@ -165,6 +165,7 @@ button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
 <div class="opt"><button class="maxq" id="maxQ">⚡ أعلى جودة ممكنة</button></div>
 <div class="opt sw"><div>تقليل التشويش<small>يدمج 3 لقطات لكل صورة: ألوان أنظف وتشويش أقل</small></div><button class="tg" data-t="denoise" aria-label="تقليل التشويش"></button></div>
 <div class="opt sw"><div>زيادة الحدة<small>يوضّح التفاصيل بعد التصغير لمقاس السناب</small></div><button class="tg" data-t="sharp" aria-label="زيادة الحدة"></button></div>
+<div class="opt sw"><div>التصوير من زر السماعة<small>زر التشغيل في سماعة بلوتوث أو سلك: ضغطة = صورة، والزر التالي ⏭ = بدء/إيقاف فيديو</small></div><button class="tg" data-t="headset" aria-label="زر السماعة"></button></div>
 <div class="opt sw"><div>محرك الفيديو الاحترافي<small>يعالج الفيديو على كرت الشاشة: تصغير من 4K، تقليل تشويش بين الإطارات، حدة وألوان</small></div><button class="tg" data-t="engine" aria-label="محرك الفيديو"></button></div>
 <div class="opt sw"><div>مخطط الإضاءة (Histogram)<small>يوضح لك إذا الصورة محروقة أو مظلمة</small></div><button class="tg" data-t="hist" aria-label="مخطط الإضاءة"></button></div>
 <div class="opt sw"><div>خطوط الحرق (Zebra)<small>خطوط حمراء على الأماكن البيضاء المحروقة</small></div><button class="tg" data-t="zebra" aria-label="زيبرا"></button></div>
@@ -241,7 +242,7 @@ button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
 {
 const $=id=>document.getElementById(id),frame=$('frame'),vf=$('vf'),shut=$('shut');
 const store={get:k=>{try{return localStorage.getItem('cam2.'+k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem('cam2.'+k,v)}catch(e){}}};
-const S={res:'2160',fps:'30',br:'30',codec:'',snap:true,denoise:true,sharp:true,engine:true,hist:false,zebra:false,peak:false,dual:false,mirror:true,filter:'none',night:false,burst:false,autolevel:false,quick:true,timer:'0'};
+const S={res:'2160',fps:'30',br:'30',codec:'',snap:true,denoise:true,sharp:true,engine:true,headset:false,hist:false,zebra:false,peak:false,dual:false,mirror:true,filter:'none',night:false,burst:false,autolevel:false,quick:true,timer:'0'};
 if(store.get('ver')!=='4'){store.set('ver','4');store.set('res','2160');store.set('snap','1');store.set('br','30');store.set('denoise','1');store.set('sharp','1')}
 for(const k in S){const v=store.get(k);if(v!==null)S[k]=typeof S[k]==='boolean'?v==='1':v}
 let engines=[],stream=null,track=null,caps={},facing='environment',recs=[],drawing=false,timer=0,t0=0,files=[],urls=[],torchOn=false,gridOn=false,actx=null,an=null,zoom=1,locked=false;
@@ -509,7 +510,7 @@ $('save').addEventListener('click',()=>{files.forEach((f,i)=>{const a=document.c
 
 // hardware buttons: volume keys and Bluetooth selfie remotes. Tap = photo, hold = video.
 {
-  const isKey=e=>['AudioVolumeUp','AudioVolumeDown','VolumeUp','VolumeDown'].includes(e.key)||[24,25,174,175,183,182].includes(e.keyCode)||((e.key==='Enter'||e.key===' ')&&!document.activeElement.closest('button,input,.sheet'));
+  const isKey=e=>['AudioVolumeUp','AudioVolumeDown','VolumeUp','VolumeDown','MediaPlayPause','MediaPlay','MediaPause','HeadsetHook','Camera'].includes(e.key)||[24,25,174,175,183,182,79,85,126,127,179].includes(e.keyCode)&&e.key!=='Escape'||((e.key==='Enter'||e.key===' ')&&!document.activeElement.closest('button,input,.sheet'));
   let kt=0,kHold=false,kDown=false,told=false;
   addEventListener('keydown',e=>{
     if(!isKey(e)||!track||!$('review').hidden)return;e.preventDefault();
@@ -524,6 +525,27 @@ $('save').addEventListener('click',()=>{files.forEach((f,i)=>{const a=document.c
     if(kHold){kHold=false;if(burstT)stopBurst();else stopRec()}
   },true);
 }
+// headset button via Media Session: a silent track keeps the page the active media app
+const Headset={a:null,
+  wav(){const n=8000*12,b=new ArrayBuffer(44+n),v=new DataView(b),w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
+    w(0,'RIFF');v.setUint32(4,36+n,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,8000,true);v.setUint32(28,8000,true);v.setUint16(32,1,true);v.setUint16(34,8,true);w(36,'data');v.setUint32(40,n,true);
+    new Uint8Array(b,44).fill(128);return URL.createObjectURL(new Blob([b],{type:'audio/wav'}))},
+  on(){
+    if(!('mediaSession' in navigator)){say('متصفحك ما يدعم زر السماعة');return}
+    if(!this.a){this.a=new Audio(this.wav());this.a.loop=true;this.a.volume=.01}
+    this.a.play().then(()=>{
+      try{navigator.mediaSession.metadata=new MediaMetadata({title:'كاميرا 4K',artist:'زر السماعة = تصوير'})}catch(e){}
+      const shot=()=>{this.a.play().catch(()=>{});if(!track||!$('review').hidden)return;if(recs.length)stopRec();else takePhoto()};
+      const vid=()=>{this.a.play().catch(()=>{});if(!track||!$('review').hidden)return;if(recs.length)stopRec();else startRec()};
+      for(const k of['play','pause','stop'])try{navigator.mediaSession.setActionHandler(k,shot)}catch(e){}
+      for(const k of['nexttrack','previoustrack'])try{navigator.mediaSession.setActionHandler(k,vid)}catch(e){}
+      navigator.mediaSession.playbackState='playing';say('زر السماعة جاهز 🎧',1800);
+    }).catch(()=>say('اضغط مرة ثانية عشان أشغّل زر السماعة'));
+  },
+  off(){if(this.a)this.a.pause();try{for(const k of['play','pause','stop','nexttrack','previoustrack'])navigator.mediaSession.setActionHandler(k,null)}catch(e){}}
+};
+document.querySelector('[data-t=headset]').addEventListener('click',()=>{S.headset?Headset.on():Headset.off()});
+$('go').addEventListener('click',()=>{if(S.headset)Headset.on()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&recs.length)stopRec()});
 // filter strip + swipe
 function buildFilters(){const st=$('fstrip');st.textContent='';for(const [k,n,f] of FILTERS){const b=document.createElement('button');b.dataset.f=k;const i=document.createElement('i');i.style.filter=f||'none';b.append(i,n);b.addEventListener('click',()=>setFilter(k));st.append(b)}}
