@@ -36,6 +36,10 @@ button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
 #flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .25s}
 #zchip{position:absolute;left:50%;bottom:160px;transform:translateX(-50%);font-weight:700;font-size:14px;padding:4px 12px;border-radius:999px;pointer-events:none;opacity:0;transition:opacity .3s;direction:ltr}
 #zchip.on{opacity:1}
+#ov2{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
+#frame.snap #ov2{object-fit:cover}
+#hist{position:absolute;left:12px;top:calc(env(safe-area-inset-top) + 64px);width:128px;height:56px;border-radius:8px;pointer-events:none}
+#frame.snap #hist{top:12px}
 </style>
 <div id="frame">
 <video id="vf" playsinline muted autoplay></video>
@@ -47,6 +51,8 @@ button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
 <div id="count"></div>
 <div id="fname" class="glass"></div>
 <div id="zchip" class="glass">1.0×</div>
+<canvas id="ov2" hidden></canvas>
+<canvas id="hist" width="128" height="56" hidden></canvas>
 </div>
 
 <style>
@@ -159,6 +165,10 @@ button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
 <div class="opt"><button class="maxq" id="maxQ">⚡ أعلى جودة ممكنة</button></div>
 <div class="opt sw"><div>تقليل التشويش<small>يدمج 3 لقطات لكل صورة: ألوان أنظف وتشويش أقل</small></div><button class="tg" data-t="denoise" aria-label="تقليل التشويش"></button></div>
 <div class="opt sw"><div>زيادة الحدة<small>يوضّح التفاصيل بعد التصغير لمقاس السناب</small></div><button class="tg" data-t="sharp" aria-label="زيادة الحدة"></button></div>
+<div class="opt sw"><div>محرك الفيديو الاحترافي<small>يعالج الفيديو على كرت الشاشة: تصغير من 4K، تقليل تشويش بين الإطارات، حدة وألوان</small></div><button class="tg" data-t="engine" aria-label="محرك الفيديو"></button></div>
+<div class="opt sw"><div>مخطط الإضاءة (Histogram)<small>يوضح لك إذا الصورة محروقة أو مظلمة</small></div><button class="tg" data-t="hist" aria-label="مخطط الإضاءة"></button></div>
+<div class="opt sw"><div>خطوط الحرق (Zebra)<small>خطوط حمراء على الأماكن البيضاء المحروقة</small></div><button class="tg" data-t="zebra" aria-label="زيبرا"></button></div>
+<div class="opt sw"><div>إبراز التركيز (Focus peaking)<small>يلوّن الحواف الواضحة بالأخضر عشان تعرف وش اللي مركّز</small></div><button class="tg" data-t="peak" aria-label="إبراز التركيز"></button></div>
 <div class="opt"><span>دقة التصوير (في وضع السناب تنصغّر لـ1080×1920، وكل ما كانت أعلى صار الناتج أوضح)</span><div class="seg" data-k="res"><button data-v="720">720p</button><button data-v="1080">1080p</button><button data-v="2160">4K</button></div></div>
 <div class="opt"><span>الإطارات بالثانية</span><div class="seg" data-k="fps"><button data-v="24">24</button><button data-v="30">30</button><button data-v="60">60</button></div></div>
 <div class="opt"><span>جودة الفيديو (معدل البت)</span><div class="seg" data-k="br"><button data-v="16">16</button><button data-v="20">20</button><button data-v="30">30</button><button data-v="50">50</button><button data-v="80">80 Mbps</button></div></div>
@@ -226,14 +236,15 @@ button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
 </div></div>
 
 <script src="remux.js"></script>
+<script src="engine.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id),frame=$('frame'),vf=$('vf'),shut=$('shut');
 const store={get:k=>{try{return localStorage.getItem('cam2.'+k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem('cam2.'+k,v)}catch(e){}}};
-const S={res:'2160',fps:'30',br:'30',codec:'',snap:true,denoise:true,sharp:true,dual:false,mirror:true,filter:'none',night:false,burst:false,autolevel:false,quick:true,timer:'0'};
+const S={res:'2160',fps:'30',br:'30',codec:'',snap:true,denoise:true,sharp:true,engine:true,hist:false,zebra:false,peak:false,dual:false,mirror:true,filter:'none',night:false,burst:false,autolevel:false,quick:true,timer:'0'};
 if(store.get('ver')!=='4'){store.set('ver','4');store.set('res','2160');store.set('snap','1');store.set('br','30');store.set('denoise','1');store.set('sharp','1')}
 for(const k in S){const v=store.get(k);if(v!==null)S[k]=typeof S[k]==='boolean'?v==='1':v}
-let stream=null,track=null,caps={},facing='environment',recs=[],drawing=false,timer=0,t0=0,files=[],urls=[],torchOn=false,gridOn=false,actx=null,an=null,zoom=1,locked=false;
+let engines=[],stream=null,track=null,caps={},facing='environment',recs=[],drawing=false,timer=0,t0=0,files=[],urls=[],torchOn=false,gridOn=false,actx=null,an=null,zoom=1,locked=false;
 const W={2160:3840,1080:1920,720:1280};
 const FILTERS=[['none','عادي',''],['hdr','HDR+','contrast(1.12) saturate(1.25) brightness(1.04)'],['vivid','حيوي','saturate(1.4) contrast(1.08)'],['warm','دافئ','sepia(.22) saturate(1.25) hue-rotate(-8deg)'],['cool','بارد','saturate(1.05) hue-rotate(14deg) brightness(1.03)'],['cine','سينمائي','contrast(1.22) saturate(.82) brightness(.95)'],['soft','ناعم','brightness(1.08) contrast(.9) saturate(.95)'],['film','فيلم قديم','sepia(.55) contrast(1.1) brightness(.96)'],['mono','أبيض وأسود','grayscale(1) contrast(1.18)'],['noir','نوار','grayscale(1) contrast(1.6) brightness(.9)'],['fade','باهت','contrast(.85) saturate(.7) brightness(1.1)'],['pop','بوب','saturate(1.8) contrast(1.15) hue-rotate(-5deg)']];
 const fstr=()=>{const f=FILTERS.find(f=>f[0]===S.filter);return f&&f[2]?f[2]:'none'};
@@ -284,6 +295,7 @@ async function start(){
   zoom=st.zoom||1;dz=1;applyVfTransform();zrow();
   $('torch').hidden=!caps.torch;torchOn=false;$('torch').classList.remove('on');
   meter();paintSettings();
+  if(!window.__an&&window.CamEngine)window.__an=CamEngine.createAnalyzer(vf,$('ov2'),$('hist'),()=>({hist:S.hist,zebra:S.zebra,peak:S.peak,crop:(w,h)=>S.snap?crop916(w,h):{x:0,y:0,w,h}}));
 }
 vf.addEventListener('resize',badge);
 function meter(){
@@ -427,17 +439,23 @@ function startRec(){
   const out=[],vw=vf.videoWidth,vh=vf.videoHeight;recs=[];
   try{
     const needCanvas=S.snap||(facing==='user'&&S.mirror)||!caps.zoom||S.filter!=='none';
-    recs.push(recorder(needCanvas?(S.snap?cropStream(crop916(vw,vh),SW,SH):cropStream({x:0,y:0,w:vw,h:vh})):stream,S.snap?'snap':'video',out));
+    let main=null;
+    if(S.snap&&S.engine&&window.CamEngine){try{
+      const e=CamEngine.createVideoEngine(vf,crop916(vw,vh),SW,SH,+S.fps,()=>({dz,mirror:facing==='user'&&S.mirror,filter:fstr(),sharp:S.sharp,denoise:S.denoise}));
+      engines.push(e);stream.getAudioTracks().forEach(a=>e.stream.addTrack(a));main=e.stream}catch(err){console.warn('engine',err)}}
+    if(!main)main=needCanvas?(S.snap?cropStream(crop916(vw,vh),SW,SH):cropStream({x:0,y:0,w:vw,h:vh})):stream;
+    recs.push(recorder(main,S.snap?'snap':'video',out));
     if(S.dual)recs.push(recorder(cropStream(crop169(vw,vh)),'wide',out));
     recs.forEach(r=>r.start(1000));
-  }catch(e){recs=[];drawing=false;say('التسجيل بهالإعدادات غير مدعوم، غيّر الترميز أو الدقة',3500);return false}
+  }catch(e){recs=[];drawing=false;engines.forEach(x=>x.stop());engines=[];say('التسجيل بهالإعدادات غير مدعوم، غيّر الترميز أو الدقة',3500);return false}
   recs.out=out;t0=Date.now();shut.classList.add('live');$('rec').hidden=false;$('hint').hidden=true;
   timer=setInterval(()=>{const s=Math.floor((Date.now()-t0)/1000);$('rect').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');$('prog').style.strokeDashoffset=251-251*((Date.now()-t0)%60000)/60000},200);
   return true;
 }
 async function stopRec(){
   if(!recs.length)return;clearInterval(timer);shut.classList.remove('live');$('rec').hidden=true;$('hint').hidden=false;$('lock').hidden=true;locked=false;$('prog').style.strokeDashoffset=251;
-  const rs=recs,out=rs.out;recs=[];rs.forEach(r=>r.stop());await Promise.all(rs.map(r=>r.done));drawing=false;
+  const rs=recs,out=rs.out;recs=[];rs.forEach(r=>r.stop());await Promise.all(rs.map(r=>r.done));drawing=false;const efps=engines.length?engines[0].frames()/Math.max(.5,(Date.now()-t0)/1000):99;engines.forEach(e=>e.stop());engines=[];
+  if(efps<14)setTimeout(()=>say('جوالك ما لحق على المحرك ('+Math.round(efps)+' إطار). خلّ الدقة 1080p',4500),600);
   out.sort((a,b)=>a.name.startsWith('wide')-b.name.startsWith('wide'));done(out);
 }
 
