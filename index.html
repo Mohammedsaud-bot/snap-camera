@@ -116,6 +116,7 @@ button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
 .prow input[type=range]{width:100%;accent-color:var(--y);direction:ltr;height:30px}
 .prow .seg{justify-content:flex-start;direction:rtl}
 .reset{width:100%;min-height:48px;border-radius:999px;background:#ffffff1f;font-weight:700;margin-top:14px}
+.maxq{width:100%;min-height:52px;border-radius:999px;background:var(--y);color:#000;font-weight:800;font-size:16px}
 .none{opacity:.7;font-size:14px;padding:10px 0}
 #lock{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 130px);font-size:13px;padding:8px 14px;border-radius:999px;font-weight:700}
 #msg{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 185px);border-radius:12px;padding:7px 16px;font-size:14px;white-space:nowrap;pointer-events:none;z-index:8}
@@ -155,6 +156,9 @@ button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
 <div class="sheet" id="sets">
 <div class="grab"></div>
 <h2>الإعدادات</h2>
+<div class="opt"><button class="maxq" id="maxQ">⚡ أعلى جودة ممكنة</button></div>
+<div class="opt sw"><div>تقليل التشويش<small>يدمج 3 لقطات لكل صورة: ألوان أنظف وتشويش أقل</small></div><button class="tg" data-t="denoise" aria-label="تقليل التشويش"></button></div>
+<div class="opt sw"><div>زيادة الحدة<small>يوضّح التفاصيل بعد التصغير لمقاس السناب</small></div><button class="tg" data-t="sharp" aria-label="زيادة الحدة"></button></div>
 <div class="opt"><span>دقة التصوير (في وضع السناب تنصغّر لـ1080×1920، وكل ما كانت أعلى صار الناتج أوضح)</span><div class="seg" data-k="res"><button data-v="720">720p</button><button data-v="1080">1080p</button><button data-v="2160">4K</button></div></div>
 <div class="opt"><span>الإطارات بالثانية</span><div class="seg" data-k="fps"><button data-v="24">24</button><button data-v="30">30</button><button data-v="60">60</button></div></div>
 <div class="opt"><span>جودة الفيديو (معدل البت)</span><div class="seg" data-k="br"><button data-v="16">16</button><button data-v="20">20</button><button data-v="30">30</button><button data-v="50">50</button><button data-v="80">80 Mbps</button></div></div>
@@ -226,8 +230,8 @@ button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
 {
 const $=id=>document.getElementById(id),frame=$('frame'),vf=$('vf'),shut=$('shut');
 const store={get:k=>{try{return localStorage.getItem('cam2.'+k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem('cam2.'+k,v)}catch(e){}}};
-const S={res:'2160',fps:'30',br:'20',codec:'',snap:true,dual:false,mirror:true,filter:'none',night:false,burst:false,autolevel:false,quick:true,timer:'0'};
-if(store.get('ver')!=='3'){store.set('ver','3');store.set('res','2160');store.set('snap','1');store.set('br','20')}
+const S={res:'2160',fps:'30',br:'30',codec:'',snap:true,denoise:true,sharp:true,dual:false,mirror:true,filter:'none',night:false,burst:false,autolevel:false,quick:true,timer:'0'};
+if(store.get('ver')!=='4'){store.set('ver','4');store.set('res','2160');store.set('snap','1');store.set('br','30');store.set('denoise','1');store.set('sharp','1')}
 for(const k in S){const v=store.get(k);if(v!==null)S[k]=typeof S[k]==='boolean'?v==='1':v}
 let stream=null,track=null,caps={},facing='environment',recs=[],drawing=false,timer=0,t0=0,files=[],urls=[],torchOn=false,gridOn=false,actx=null,an=null,zoom=1,locked=false;
 const W={2160:3840,1080:1920,720:1280};
@@ -303,6 +307,11 @@ document.querySelectorAll('.seg').forEach(g=>g.addEventListener('click',async e=
 }));
 document.querySelectorAll('.tg').forEach(t=>t.addEventListener('click',()=>{if(recs.length)return;const k=t.dataset.t;S[k]=!S[k];store.set(k,S[k]?'1':'0');paintSettings()}));
 
+$('maxQ').addEventListener('click',async()=>{if(recs.length)return;
+  Object.assign(S,{res:'2160',fps:'30',br:'50',snap:true,denoise:true,sharp:true,filter:S.filter});
+  for(const k of['res','fps','br'])store.set(k,S[k]);for(const k of['snap','denoise','sharp'])store.set(k,'1');
+  const h=[...$('codecs').children].find(b=>/avc|hvc/.test(b.dataset.v));if(h){S.codec=h.dataset.v;store.set('codec',S.codec)}
+  paintSettings();try{await start()}catch(e){}say('⚡ أعلى جودة: تصوير 4K، 50 Mbps، تقليل تشويش وحدة',3000)});
 $('flip').addEventListener('click',()=>{if(recs.length)return;facing=facing==='user'?'environment':'user';start().catch(()=>{})});
 $('torch').addEventListener('click',()=>{torchOn=!torchOn;$('torch').classList.toggle('on',torchOn);track.applyConstraints({advanced:[{torch:torchOn}]}).catch(()=>{})});
 $('gridB').addEventListener('click',()=>{gridOn=!gridOn;$('gridB').classList.toggle('on',gridOn);$('grid').hidden=!gridOn;paintSettings()});
@@ -356,6 +365,14 @@ function render(src,sw,sh,nat){
   const w=c.w/dz,h=c.h/dz;x.drawImage(src,c.x+(c.w-w)/2,c.y+(c.h-h)/2,w,h,-ow/2,-oh/2,ow,oh);
   return cv;
 }
+function sharpen(cv,amt){ // unsharp mask
+  try{const w=cv.width,h=cv.height,x=cv.getContext('2d',{willReadFrequently:true});x.filter='none';
+    const im=x.getImageData(0,0,w,h),d=im.data,b=document.createElement('canvas');b.width=w;b.height=h;
+    const bx=b.getContext('2d',{willReadFrequently:true});bx.filter='blur(1.2px)';bx.drawImage(cv,0,0);const bl=bx.getImageData(0,0,w,h).data;
+    for(let i=0;i<d.length;i+=4){for(let k=0;k<3;k++){const v=d[i+k]+amt*(d[i+k]-bl[i+k]);d[i+k]=v<0?0:v>255?255:v}}
+    x.setTransform(1,0,0,1,0,0);x.putImageData(im,0,0);
+  }catch(e){}
+}
 function washedOut(img){ // true if the picture is almost all white
   try{const c=document.createElement('canvas');c.width=32;c.height=32;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0,32,32);
     const d=x.getImageData(0,0,32,32).data;let s=0;for(let i=0;i<d.length;i+=4)s+=(d[i]+d[i+1]+d[i+2])/3;return s/(d.length/4)>235}catch(e){return false}
@@ -374,7 +391,9 @@ async function photo(){
       if((b.width>b.height)===(sw>sh)&&!washedOut(b)){src=b;sw=b.width;sh=b.height}
     }catch(e){}
   }
-  const out=await toJpeg(render(src,sw,sh));
+  if(!S.night&&S.denoise&&src===vf)src=await stackFrames(3);
+  const cv=render(src,sw,sh);if(S.sharp)sharpen(cv,S.snap?.55:.35);
+  const out=await toJpeg(cv);
   done([new File([out],'snap-photo-'+Date.now()+'.jpg',{type:'image/jpeg'})]);
 }
 // burst: fast frames while holding
@@ -517,7 +536,7 @@ const openNat=o=>{$('nat').classList.toggle('open',o);$('scrim').hidden=!o};
 $('natB').addEventListener('click',()=>openNat(true));$('scrim').addEventListener('click',()=>openNat(false));
 $('natP').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';openNat(false);if(!f)return;
   if(!S.snap&&S.filter==='none'){done([f]);return}
-  try{const b=await createImageBitmap(f);const sv=dz;dz=1;const cv=render(b,b.width,b.height,true);dz=sv;
+  try{const b=await createImageBitmap(f);const sv=dz;dz=1;const cv=render(b,b.width,b.height,true);dz=sv;if(S.sharp&&S.snap)sharpen(cv,.4);
     done([new File([await toJpeg(cv)],'max-photo-'+Date.now()+'.jpg',{type:'image/jpeg'})])}catch(err){done([f])}});
 $('natV').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';openNat(false);if(f)done([f])});
 $('scrim').addEventListener('click',()=>openPro(false));
