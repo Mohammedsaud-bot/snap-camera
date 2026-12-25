@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <title>كاميرا 4K</title>
 <link rel="manifest" href="manifest.json">
@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="css/tokens.css">
 <link rel="stylesheet" href="css/components.css">
 <link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/studio.css">
 </head>
 <body>
 
@@ -114,11 +115,13 @@
 </div>
 
 <div class="gate" id="gate"><div>
-  <div class="phone"></div>
+  <div class="studio-label">SNAP CAMERA / STUDIO</div>
+  <div class="phone" aria-hidden="true"></div>
   <h1>كاميرا 4K</h1>
-  <p>بمقاس السناب بالضبط، بأعلى دقة يقدر عليها جوالك، وإرسال مباشر للسناب.</p>
+  <p>استوديو تصوير محمول، بدقة يدعمها جهازك ومشاركة عبر قائمة المشاركة.</p>
+  <div class="studio-features"><span>9:16</span><span>تحكم PRO</span><span>صور وفيديو</span></div>
   <button class="btn btn-primary" id="go">افتح الكاميرا</button>
-  <p class="err" id="gerr"></p>
+  <p class="studio-privacy">تتم معالجة اللقطات محليًا على جهازك.</p><p class="err" id="gerr" role="alert"></p>
 </div></div>
 
 <script src="js/remux.js"></script>

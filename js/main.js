@@ -13,13 +13,16 @@ $('torch').addEventListener('click', toggleTorch);
 $('flip').addEventListener('click', flip);
 
 // ---------- start ----------
+let opening = false;
 async function open() {
+  if (opening || $('gate').hidden) return;
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { $('gerr').textContent = 'افتح التطبيق من كروم'; return; }
+  opening = true; $('go').disabled = true; $('gerr').textContent = '';
   if (S.headset) Headset.on();
   try {
     await start(); $('gate').hidden = true; resumeAudio();
     if (!S.coached) coach.show();
-  } catch (e) { $('gerr').textContent = 'ما قدرت أفتح الكاميرا. اسمح لكروم يستخدم الكاميرا والمايك من إعدادات الموقع.'; }
+  } catch (e) { $('gerr').textContent = 'ما قدرت أفتح الكاميرا. اسمح لكروم يستخدم الكاميرا والمايك من إعدادات الموقع.'; } finally { opening = false; $('go').disabled = false; }
 }
 $('go').addEventListener('click', open);
 if (S.quick && navigator.permissions) navigator.permissions.query({ name: 'camera' }).then(p => { if (p.state === 'granted') open(); }).catch(() => { });
@@ -47,4 +50,13 @@ $('cNext').addEventListener('click', () => { if (coach.i < STEPS.length - 1) { c
 $('cSkip').addEventListener('click', () => coach.close());
 addEventListener('coach', () => coach.show());
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
+// Android back button: close what is open first
+window.__back = () => {
+  if (!$('review').hidden) { $('close').click(); return true; }
+  const open = document.querySelector('.sheet.open'); if (open) { $('scrim').click(); return true; }
+  if (!$('coach').hidden) { $('cSkip').click(); return true; }
+  return false;
+};
+
+// the Android app serves files itself; the service worker is only for the website
+if ('serviceWorker' in navigator && !window.SnapNative) navigator.serviceWorker.register('sw.js').catch(() => { });

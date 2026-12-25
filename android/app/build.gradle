@@ -1,0 +1,39 @@
+plugins { id 'com.android.application' }
+
+def code = (System.getenv('VERSION_CODE') ?: '1') as int
+def ks = file(System.getenv('APK_KEYSTORE') ?: 'none')
+
+android {
+    namespace 'com.mohammedsaud.snapcamera'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'com.mohammedsaud.snapcamera'
+        minSdk 29
+        targetSdk 34
+        versionCode code
+        versionName "1.0.${code}"
+    }
+    signingConfigs {
+        app {
+            storeFile ks
+            storePassword System.getenv('APK_KEYSTORE_PASS') ?: ''
+            keyAlias 'snapcam'
+            keyPassword System.getenv('APK_KEYSTORE_PASS') ?: ''
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (ks.exists()) signingConfig signingConfigs.app
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.11.0'
+    implementation 'androidx.core:core:1.13.1'
+}

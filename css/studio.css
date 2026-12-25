@@ -1,0 +1,13 @@
+/* Studio edition: progressive visual enhancement */
+:root{--c-accent:#f8d86b;--c-surface:rgba(15,18,24,.78);--c-surface-solid:#151922;--c-line:rgba(255,255,255,.16);--studio-glow:rgba(248,216,107,.14);--studio-shadow:0 16px 48px #0008;--studio-gradient:linear-gradient(0deg,#080b12e8,transparent);}
+.gate{background:radial-gradient(ellipse at 50% 20%,var(--studio-glow),transparent 55%),#080b12;}
+.gate>div{width:min(100%,420px);padding:var(--s-6) var(--s-5);border:1px solid var(--c-line);border-radius:var(--r-lg);background:var(--c-surface);box-shadow:var(--studio-shadow)}
+.gate h1{letter-spacing:-.04em}.gate #go{width:100%;min-height:52px}.studio-label{font-size:var(--t-xs);letter-spacing:.24em;color:var(--c-accent);font-weight:var(--w-bold);direction:ltr;margin-bottom:var(--s-5)}
+.phone{width:100px;aspect-ratio:1;border:1px solid var(--c-line);border-radius:28px;background:radial-gradient(circle,#080b12 16%,#314357 17%,#101722 29%,#61748b 30%,#121722 33%,#202b38 47%,#111722 48%);box-shadow:0 0 40px var(--studio-glow)}
+.phone::after{width:8px;height:8px;top:18%;left:82%;margin:0;background:var(--c-accent)}
+.bottom{background:var(--studio-gradient);padding-top:var(--s-5)}
+.glass{border:1px solid var(--c-line);box-shadow:0 4px 16px #0003}.sheet{box-shadow:var(--studio-shadow)}
+button:focus-visible,label:focus-within{outline:2px solid var(--c-accent);outline-offset:3px}.zrow button{min-height:var(--hit)}
+.studio-privacy{font-size:var(--t-xs);color:var(--c-text-2);margin-top:var(--s-4)!important}.studio-features{display:flex;justify-content:center;gap:var(--s-2);flex-wrap:wrap;margin-bottom:var(--s-5)}.studio-features span{border:1px solid var(--c-line);border-radius:var(--r-full);padding:var(--s-1) var(--s-3);font-size:var(--t-xs)}
+@media(min-width:760px){.bottom{max-width:560px;margin-inline:auto}.top{max-width:720px;margin-inline:auto}}
+@media(max-height:500px) and (orientation:landscape){.gate{overflow:auto;place-items:start center}.gate>div{padding:var(--s-4)}.gate .phone{width:60px}.studio-features{margin-bottom:var(--s-2)}}

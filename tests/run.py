@@ -192,6 +192,23 @@ async def _(page, url):
     assert await page.is_hidden('#coach')
 
 
+@test('android bridge gets the whole file for share and save')
+async def _(page, url):
+    await page.add_init_script("""window.SnapNative = { got: {}, done: [],
+      hasSnapchat() { return true; }, begin(n, m) { const id = 'f' + Math.random(); this.got[id] = { n, m, bytes: 0 }; return id; },
+      append(id, b64) { this.got[id].bytes += atob(b64).length; return true; },
+      finish(id, action) { this.done.push([action, this.got[id].bytes]); setTimeout(() => window.__nativeDone(id, action === 'save' ? 'saved' : 'shared'), 10); } };""")
+    await open_app(page, url)
+    await shutter(page)
+    await page.wait_for_selector('#rmedia img', timeout=10000)
+    size = await page.evaluate("fetch(document.querySelector('#rmedia img').src).then(r => r.blob()).then(b => b.size)")
+    await page.click('#snapB'); await page.wait_for_timeout(500)
+    await page.click('#save'); await page.wait_for_timeout(500)
+    done = await page.evaluate("window.SnapNative.done")
+    assert done == [['share', size], ['save', size]], (done, size)
+    assert await page.evaluate("window.__back()") is True and await page.is_hidden('#review')
+
+
 @test('touch targets are at least 44px')
 async def _(page, url):
     await open_app(page, url)
