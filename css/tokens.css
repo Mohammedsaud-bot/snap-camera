@@ -1,0 +1,55 @@
+/* ===== Design tokens: the only place raw values live ===== */
+:root {
+  color-scheme: dark;
+
+  /* colour */
+  --c-bg: #000;
+  --c-surface: rgba(18, 18, 20, .62);      /* floating glass over the camera */
+  --c-surface-solid: #141416;              /* sheets, review */
+  --c-surface-2: rgba(255, 255, 255, .08); /* rows, inactive chips */
+  --c-surface-3: rgba(255, 255, 255, .16); /* pressed, track of switches */
+  --c-line: rgba(255, 255, 255, .10);
+  --c-text: #fff;
+  --c-text-2: rgba(255, 255, 255, .68);
+  --c-text-3: rgba(255, 255, 255, .45);
+  --c-accent: #fffc00;                     /* Snapchat yellow: selection, primary action */
+  --c-on-accent: #000;
+  --c-rec: #ff3b30;                        /* recording, destructive, clipping */
+  --c-ok: #34c759;                         /* level ok, live */
+  --c-info: #4c9dff;                       /* shadows clipping */
+  --c-scrim: rgba(0, 0, 0, .5);
+
+  /* space (4px grid) */
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px; --s-6: 32px;
+
+  /* radius */
+  --r-sm: 10px; --r-md: 16px; --r-lg: 22px; --r-full: 999px;
+
+  /* type */
+  --font: "IBM Plex Sans Arabic", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --t-xs: 11px; --t-sm: 13px; --t-md: 15px; --t-lg: 18px; --t-xl: 34px;
+  --w-reg: 400; --w-semi: 600; --w-bold: 700; --w-heavy: 800;
+
+  /* size */
+  --hit: 44px;          /* minimum touch target */
+  --icon: 22px;
+  --shutter: 84px;
+
+  /* motion */
+  --dur-fast: .15s; --dur: .25s; --dur-slow: .4s;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+
+  /* depth */
+  --blur: blur(14px);
+  --shadow-text: 0 1px 3px rgba(0, 0, 0, .8);
+  --z-overlay: 5; --z-ui: 10; --z-toast: 30; --z-sheet: 40; --z-review: 50; --z-coach: 70; --z-gate: 80;
+
+  /* safe areas */
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur-fast: 0s; --dur: 0s; --dur-slow: 0s; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
