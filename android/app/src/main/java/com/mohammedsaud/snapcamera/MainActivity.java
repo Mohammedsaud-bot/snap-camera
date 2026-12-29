@@ -96,9 +96,9 @@ public class MainActivity extends Activity {
         final int a = attempt;
         ui.postDelayed(() -> {
             if (pageReady || a != attempt) return;
-            if (attempt == 0) { log("bundled app not ready -> loading online copy"); attempt = 1; web.loadUrl(ONLINE); watchdog(); }
+            if (attempt == 0) { log("not ready -> reloading"); attempt = 1; web.loadUrl(START); watchdog(); }
             else showDiag();
-        }, attempt == 0 ? 7000 : 15000);
+        }, 15000);
     }
 
     private void showDiag() {
@@ -144,7 +144,6 @@ public class MainActivity extends Activity {
             @Override
             public void onReceivedError(WebView view, WebResourceRequest req, android.webkit.WebResourceError err) {
                 log("load error " + err.getErrorCode() + " " + err.getDescription() + " " + req.getUrl());
-                if (req.isForMainFrame() && attempt == 0) { attempt = 1; web.loadUrl(ONLINE); watchdog(); }
             }
 
             @Override
@@ -154,6 +153,9 @@ public class MainActivity extends Activity {
 
             @Override
             public void onPageFinished(WebView view, String url) { log("page finished " + url); }
+
+            @Override
+            public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) { log("page started " + url); }
 
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
@@ -301,6 +303,9 @@ public class MainActivity extends Activity {
     }
 
     private class Bridge {
+        @JavascriptInterface
+        public void log(String m) { MainActivity.this.log("page: " + m); }
+
         @JavascriptInterface
         public void ready() { pageReady = true; log("page ready (" + (attempt == 0 ? "bundled" : "online") + ")"); }
 

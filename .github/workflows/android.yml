@@ -34,6 +34,9 @@ jobs:
         run: |
           mkdir -p android/app/src/main/assets
           rsync -a --exclude android --exclude .git --exclude .github --exclude tests --exclude docs ./ android/app/src/main/assets/
+          # the app must open instantly offline: use the phone's font, no web font
+          sed -i '/fonts.googleapis.com/d' android/app/src/main/assets/index.html
+          grep -c fonts.googleapis android/app/src/main/assets/index.html || true
       - name: Build APK
         working-directory: android
         env:
