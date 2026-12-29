@@ -59,4 +59,5 @@ window.__back = () => {
 };
 
 // the Android app serves files itself; the service worker is only for the website
+try { if (window.SnapNative) SnapNative.ready(); } catch (e) { }
 if ('serviceWorker' in navigator && !window.SnapNative) navigator.serviceWorker.register('sw.js').catch(() => { });

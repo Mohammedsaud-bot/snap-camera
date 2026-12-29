@@ -50,6 +50,35 @@ jobs:
           cp android/app/build/outputs/apk/release/app-release.apk SnapCamera.apk
           gh release delete apk --yes --cleanup-tag || true
           gh release create apk SnapCamera.apk --title "كاميرا 4K – تطبيق أندرويد (نسخة ${{ github.run_number }})" --notes "حمّل SnapCamera.apk وثبته. يحتاج أندرويد 10 أو أحدث." --latest
+      # QA on a real Android system: emulator screenshots + logs
+      - name: Enable KVM
+        continue-on-error: true
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Device test on emulator
+        continue-on-error: true
+        timeout-minutes: 20
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated -camera-front emulated
+          disable-animations: true
+          script: bash android/device-test.sh
+      - name: Publish device test
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -d shots ] || exit 0
+          zip -r device-test.zip shots
+          gh release delete device-test --yes --cleanup-tag || true
+          gh release create device-test device-test.zip --title "device test ${{ github.run_number }}" --notes "emulator screenshots and logs" --prerelease
       - name: Publish build log
         if: failure()
         env:

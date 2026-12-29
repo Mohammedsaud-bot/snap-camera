@@ -47,6 +47,7 @@ import java.util.UUID;
 public class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     private static final String START = "https://" + HOST + "/app/index.html";
+    private static final String ONLINE = "https://mohammedsaud-bot.github.io/snap-camera/";
     private static final String SNAPCHAT = "com.snapchat.android";
     private static final int REQ_PERM = 1, REQ_FILE = 2;
 
@@ -57,6 +58,60 @@ public class MainActivity extends Activity {
     private final Map<String, OutputStream> outs = new HashMap<>();
     private final Map<String, File> files = new HashMap<>();
     private final Map<String, String> mimes = new HashMap<>();
+    private final StringBuilder diag = new StringBuilder();
+    private final android.os.Handler ui = new android.os.Handler(android.os.Looper.getMainLooper());
+    private volatile boolean pageReady = false;
+    private int attempt = 0; // 0 = bundled app, 1 = online app
+
+    private void log(String m) { synchronized (diag) { diag.append(m).append('\n'); if (diag.length() > 6000) diag.delete(0, diag.length() - 6000); } android.util.Log.i("SnapCam", m); }
+
+    // serve bundled files with the right MIME types (module scripts refuse anything but JavaScript)
+    private WebResourceResponse asset(String path) {
+        if (path.isEmpty() || path.endsWith("/")) path += "index.html";
+        String ext = path.substring(path.lastIndexOf('.') + 1).toLowerCase();
+        String mime;
+        switch (ext) {
+            case "html": mime = "text/html"; break;
+            case "js": mime = "text/javascript"; break;
+            case "css": mime = "text/css"; break;
+            case "json": mime = "application/json"; break;
+            case "png": mime = "image/png"; break;
+            case "svg": mime = "image/svg+xml"; break;
+            case "md": mime = "text/plain"; break;
+            default: mime = "application/octet-stream";
+        }
+        try {
+            WebResourceResponse r = new WebResourceResponse(mime, "utf-8", getAssets().open(path));
+            Map<String, String> h = new HashMap<>(); h.put("Cache-Control", "no-cache"); h.put("Access-Control-Allow-Origin", "*");
+            r.setResponseHeaders(h);
+            return r;
+        } catch (Exception e) {
+            log("missing asset: " + path);
+            return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", null, null);
+        }
+    }
+
+    // if the page has not said it is ready, try the other copy, then show what went wrong
+    private void watchdog() {
+        final int a = attempt;
+        ui.postDelayed(() -> {
+            if (pageReady || a != attempt) return;
+            if (attempt == 0) { log("bundled app not ready -> loading online copy"); attempt = 1; web.loadUrl(ONLINE); watchdog(); }
+            else showDiag();
+        }, attempt == 0 ? 7000 : 15000);
+    }
+
+    private void showDiag() {
+        String t; synchronized (diag) { t = diag.toString(); }
+        new android.app.AlertDialog.Builder(this).setTitle("التطبيق ما اشتغل — صوّر هالرسالة")
+                .setMessage("WebView: " + webViewVersion() + "\nAndroid " + Build.VERSION.RELEASE + " · " + Build.MANUFACTURER + " " + Build.MODEL + "\n\n" + t)
+                .setPositiveButton("إعادة المحاولة", (d, w) -> { attempt = 0; pageReady = false; web.loadUrl(START); watchdog(); })
+                .setNegativeButton("إغلاق", null).show();
+    }
+
+    private String webViewVersion() {
+        try { return WebView.getCurrentWebViewPackage().versionName; } catch (Exception e) { return "?"; }
+    }
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -65,7 +120,7 @@ public class MainActivity extends Activity {
         immersive();
 
         final WebViewAssetLoader loader = new WebViewAssetLoader.Builder()
-                .addPathHandler("/app/", new WebViewAssetLoader.AssetsPathHandler(this))
+                .addPathHandler("/app/", this::asset)
                 .build();
 
         web = new WebView(this);
@@ -87,6 +142,20 @@ public class MainActivity extends Activity {
             }
 
             @Override
+            public void onReceivedError(WebView view, WebResourceRequest req, android.webkit.WebResourceError err) {
+                log("load error " + err.getErrorCode() + " " + err.getDescription() + " " + req.getUrl());
+                if (req.isForMainFrame() && attempt == 0) { attempt = 1; web.loadUrl(ONLINE); watchdog(); }
+            }
+
+            @Override
+            public void onReceivedHttpError(WebView view, WebResourceRequest req, WebResourceResponse res) {
+                log("http " + res.getStatusCode() + " " + req.getUrl());
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) { log("page finished " + url); }
+
+            @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
                 Uri u = req.getUrl();
                 if (HOST.equals(u.getHost())) return false;
@@ -96,6 +165,13 @@ public class MainActivity extends Activity {
         });
 
         web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onConsoleMessage(android.webkit.ConsoleMessage m) {
+                if (m.messageLevel() == android.webkit.ConsoleMessage.MessageLevel.ERROR || m.messageLevel() == android.webkit.ConsoleMessage.MessageLevel.WARNING)
+                    log("js " + m.messageLevel() + ": " + m.message() + " @" + m.sourceId() + ":" + m.lineNumber());
+                return true;
+            }
+
             @Override
             public void onPermissionRequest(final PermissionRequest r) {
                 runOnUiThread(() -> {
@@ -135,7 +211,9 @@ public class MainActivity extends Activity {
 
         web.addJavascriptInterface(new Bridge(), "SnapNative");
         if (!hasMediaPermission()) askMediaPermission();
+        log("start " + webViewVersion());
         web.loadUrl(START);
+        watchdog();
     }
 
     // ---------- permissions ----------
@@ -225,6 +303,12 @@ public class MainActivity extends Activity {
     }
 
     private class Bridge {
+        @JavascriptInterface
+        public void ready() { pageReady = true; log("page ready (" + (attempt == 0 ? "bundled" : "online") + ")"); }
+
+        @JavascriptInterface
+        public void diagnostics() { runOnUiThread(MainActivity.this::showDiag); }
+
         @JavascriptInterface
         public boolean hasSnapchat() {
             return getPackageManager().getLaunchIntentForPackage(SNAPCHAT) != null;
