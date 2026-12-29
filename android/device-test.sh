@@ -8,7 +8,7 @@ adb shell pm grant $PKG android.permission.CAMERA
 adb shell pm grant $PKG android.permission.RECORD_AUDIO
 adb logcat -c
 adb shell am start -n $PKG/.MainActivity
-sleep 25
+sleep 12
 adb exec-out screencap -p > shots/1-start.png
 adb shell uiautomator dump /sdcard/ui.xml && adb pull /sdcard/ui.xml shots/ui.xml
 B=$(python3 - <<'P'
@@ -24,6 +24,7 @@ except Exception as e:
     pass
 P
 )
+if [ -z "$B" ]; then W=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1); B="$(( ${W%x*} / 2 )) $(( ${W#*x} * 67 / 100 ))"; fi
 echo "go button: $B"
 [ -n "$B" ] && adb shell input tap $B
 sleep 12
