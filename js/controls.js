@@ -8,7 +8,7 @@ import { reviewOpen } from './review.js';
 import { stepFilter } from './settings.js';
 
 const HOLD_MS = 320;
-const ready = () => !!cam.track && !reviewOpen();
+const ready = () => !!cam.track && !reviewOpen() && $('coach').hidden;
 
 // one capture controller used by the screen shutter, keys and headset
 const capture = {
