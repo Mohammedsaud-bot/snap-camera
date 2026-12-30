@@ -69,6 +69,7 @@ details.more[open] > summary::after { content: " ▴"; }
 .presets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-2); }
 .preset { padding: var(--s-3) var(--s-2); border-radius: var(--r-md); background: var(--c-surface-2); text-align: center; border: 2px solid transparent; transition: border-color var(--dur-fast); }
 .preset b { display: block; font-size: var(--t-md); }
+.preset[data-p=clarity] { grid-column: 1 / -1; }
 .preset small { display: block; color: var(--c-text-3); font-size: var(--t-xs); margin-top: 2px; direction: ltr; }
 .preset[aria-checked=true] { border-color: var(--c-accent); }
 .preset[aria-checked=true] b { color: var(--c-accent); }

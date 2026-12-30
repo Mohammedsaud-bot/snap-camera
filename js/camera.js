@@ -21,6 +21,20 @@ export async function start() {
   try { cam.stream = await navigator.mediaDevices.getUserMedia({ video: v, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); }
   catch (e) { cam.stream = await navigator.mediaDevices.getUserMedia({ video: v }); }
   cam.track = cam.stream.getVideoTracks()[0];
+  // Some phones prefer 4K30 over 1080p60 when both constraints are ideals.
+  // Try for smooth motion on the same lens, keeping at least Full HD. If the
+  // track rejects the constraint it keeps its original working settings.
+  const initial = cam.track.getSettings();
+  if (S.snap && S.fps === '60' && h >= 1080 && initial.frameRate < 59) {
+    const portrait = initial.height > initial.width;
+    const long = { min: 1920, ideal: LONG[h] }, short = { min: 1080, ideal: h };
+    try {
+      await cam.track.applyConstraints({
+        width: portrait ? short : long, height: portrait ? long : short,
+        frameRate: { min: 59, ideal: 60 },
+      });
+    } catch (e) { /* No Full HD 60 fps mode on this camera. */ }
+  }
   vf.srcObject = cam.stream;
   await new Promise(r => vf.readyState >= 1 ? r() : (vf.onloadedmetadata = r));
   const st = cam.track.getSettings();
@@ -40,9 +54,10 @@ export function applyPreview() {
 export function badge() {
   const vw = vf.videoWidth, vh = vf.videoHeight;
   if (!vw) { $('bt').textContent = '—'; return; }
-  const fps = Math.round((cam.track && cam.track.getSettings().frameRate) || +S.fps);
+  const rate = cam.track?.getSettings().frameRate;
+  const fps = rate ? Math.round(rate) + 'fps' : '—fps';
   const big = Math.max(vw, vh), src = big >= 3000 ? '4K' : big >= 2400 ? '2K' : Math.min(vw, vh) + 'p';
-  $('bt').textContent = S.snap ? `SNAP ${SW}×${SH} · ${fps}fps · ${src}` : `${vw}×${vh} · ${fps}fps`;
+  $('bt').textContent = S.snap ? `SNAP ${SW}×${SH} · ${fps} · ${src}` : `${vw}×${vh} · ${fps}`;
 }
 vf.addEventListener('resize', badge);
 
@@ -75,6 +90,13 @@ export function focusAt(x, y, px, py) {
   const f = $('focus'); f.style.left = px + 'px'; f.style.top = py + 'px';
   f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); setTimeout(() => f.classList.remove('on'), 900);
   if (!cam.track) return;
+  // Map a tap through object-fit, the selfie mirror and digital zoom to the sensor.
+  const frame = $('frame'), w = vf.videoWidth, h = vf.videoHeight;
+  if (!(w && h)) return;
+  const fit = (S.snap ? Math.max : Math.min)(frame.clientWidth / w, frame.clientHeight / h) * cam.dz;
+  x = .5 + (x - .5) * frame.clientWidth / (w * fit) * (mirrored() ? -1 : 1);
+  y = .5 + (y - .5) * frame.clientHeight / (h * fit);
+  if (x < 0 || x > 1 || y < 0 || y > 1) return;
   const c = cam.caps, adv = { pointsOfInterest: [{ x, y }] };
   if (c.focusMode && c.focusMode.includes('single-shot')) adv.focusMode = 'single-shot';
   if (c.exposureMode && c.exposureMode.includes('single-shot')) adv.exposureMode = 'single-shot';

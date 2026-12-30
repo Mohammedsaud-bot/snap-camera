@@ -17,16 +17,16 @@ const SCHEMA = [
   { title: 'الجودة', items: [
     { type: 'presets' },
     { type: 'more', label: 'إعدادات متقدمة', items: [
-      { k: 'res', type: 'seg', label: 'دقة التصوير', opts: [['720', '720p'], ['1080', '1080p'], ['2160', '4K']], restart: true },
+      { k: 'res', type: 'seg', label: 'دقة الكاميرا المطلوبة', opts: [['720', '720p'], ['1080', '1080p'], ['2160', '4K']], restart: true },
       { k: 'fps', type: 'seg', label: 'الإطارات بالثانية', opts: [['24', '24'], ['30', '30'], ['60', '60']], restart: true },
-      { k: 'br', type: 'seg', label: 'جودة الفيديو (Mbps)', opts: [['16', '16'], ['20', '20'], ['30', '30'], ['50', '50'], ['80', '80']] },
+      { k: 'br', type: 'seg', label: 'جودة الفيديو (Mbps)', opts: ['16', '20', '30', '33', '50', '80'].map(v => [v, v]) },
       { k: 'codec', type: 'seg', label: 'الترميز', opts: codecOpts },
     ] },
   ] },
   { title: 'الصورة', items: [
     { k: 'snap', label: 'مقاس السناب 1080×1920', desc: 'نفس مقاس السناب، من تصوير بدقة أعلى عشان يطلع أوضح' },
-    { k: 'denoise', label: 'تقليل التشويش', desc: 'يدمج 3 لقطات لكل صورة' },
-    { k: 'sharp', label: 'زيادة الحدة', desc: 'يوضّح التفاصيل بعد التصغير' },
+    { k: 'denoise', label: 'تقليل التشويش', desc: 'يخفف التشويش في الأجزاء الثابتة ويحافظ على الحركة' },
+    { k: 'sharp', label: 'زيادة الحدة', desc: 'يبرز التفاصيل الدقيقة في الصور والفيديو' },
     { k: 'night', label: 'الوضع الليلي', desc: 'يدمج 8 لقطات في الظلام. ثبّت الجوال' },
     { k: 'autolevel', label: 'تعديل الميلان', desc: 'يعدّل الصورة إذا الجوال مايل' },
     { k: 'mirror', label: 'الأمامية مثل المراية', desc: 'السيلفي يطلع مثل ما تشوفه' },
@@ -81,9 +81,11 @@ function presetsRow() {
     b.addEventListener('click', async () => {
       if (isRecording()) return;
       const h = codecOpts.find(o => /avc|hvc/.test(o[0]));
-      setMany({ ...p.set, ...(p.id === 'max' && h ? { codec: h[0] } : {}) });
-      try { await start(); } catch (e) { }
-      toast('الجودة: ' + p.name + ' · ' + p.sub); haptic(12);
+      setMany({ ...p.set, ...((p.id === 'max' || p.id === 'clarity') && h ? { codec: h[0] } : {}) });
+      try { await start(); } catch (e) { toast('تعذّر تشغيل الكاميرا بهالجودة'); return; }
+      const fps = Math.round(cam.track.getSettings().frameRate || 0);
+      toast(fps && fps < +S.fps ? `${p.name} · الكاميرا تدعم ${fps} إطار بالثانية بهالدقة` : 'الجودة: ' + p.name + ' · ' + p.sub, 3200);
+      haptic(12);
     });
     g.append(b);
   }

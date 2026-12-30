@@ -42,7 +42,7 @@
   /* depth */
   --blur: blur(14px);
   --shadow-text: 0 1px 3px rgba(0, 0, 0, .8);
-  --z-overlay: 5; --z-ui: 10; --z-toast: 30; --z-sheet: 40; --z-review: 50; --z-coach: 70; --z-gate: 80;
+  --z-overlay: 5; --z-ui: 10; --z-sheet: 40; --z-review: 50; --z-toast: 60; --z-coach: 70; --z-gate: 80;
 
   /* safe areas */
   --safe-t: env(safe-area-inset-top, 0px);

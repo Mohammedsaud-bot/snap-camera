@@ -49,10 +49,11 @@ TESTS = []
 
 
 async def open_app(page, url, res='720', **extra):
-    await page.goto(url)
+    # Set preferences on the same origin before the camera can auto-start.
+    await page.goto(url + 'manifest.json')
     prefs = {'coached': '1', 'ver': '4', 'res': res, 'quick': '0', **extra}
     await page.evaluate("p => { localStorage.clear(); for (const k in p) localStorage.setItem('cam2.' + k, p[k]); }", prefs)
-    await page.reload()
+    await page.goto(url)
     await page.click('#go')
     await page.wait_for_function("document.getElementById('gate').hidden && document.getElementById('vf').videoWidth > 0", timeout=15000)
     await page.wait_for_timeout(400)
@@ -61,8 +62,12 @@ async def open_app(page, url, res='720', **extra):
 async def shutter(page, hold_ms=0):
     box = await page.locator('#shut').bounding_box()
     x, y = box['x'] + box['width'] / 2, box['y'] + box['height'] / 2
+    if not hold_ms:
+        # Keep both tap events together even when software rendering is busy.
+        await page.mouse.click(x, y)
+        return
     await page.mouse.move(x, y); await page.mouse.down()
-    await page.wait_for_timeout(hold_ms or 60)
+    await page.wait_for_timeout(hold_ms)
     await page.mouse.up()
 
 
@@ -99,6 +104,94 @@ async def _(page, url):
     await page.screenshot(path=os.path.join(OUT, 'camera.png'))
 
 
+@test('clarity targets 60 fps without replacing saved quality')
+async def _(page, url):
+    await open_app(page, url, res='2160', br='30')
+    assert await page.get_attribute('[data-p=high]', 'aria-checked') == 'true'
+    await page.evaluate("""() => {
+      const getMedia = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+      navigator.mediaDevices.getUserMedia = async opts => {
+        window.requested = opts.video;
+        const stream = await getMedia(opts), track = stream.getVideoTracks()[0];
+        const settings = track.getSettings();
+        track.getSettings = () => ({ ...settings, frameRate: 30 });
+        track.applyConstraints = async c => { window.tried = c; throw new DOMException('30 fps only'); };
+        return stream;
+      };
+    }""")
+    await page.click('#setB')
+    await page.click('[data-p=clarity]')
+    await page.wait_for_function("window.tried && document.querySelector('#toast').textContent.includes('30')")
+    assert await page.evaluate("requested.frameRate.ideal === 60 && tried.frameRate.min >= 59")
+    assert '30fps' in await page.inner_text('#bt')
+    assert await page.evaluate("localStorage.getItem('cam2.br')") == '33'
+    await page.screenshot(path=os.path.join(OUT, 'clarity.png'))
+    await page.reload()
+    assert await page.get_attribute('[data-p=clarity]', 'aria-checked') == 'true'
+    await page.evaluate("localStorage.clear(); localStorage.setItem('cam2.quick', '0')")
+    await page.reload()
+    assert await page.get_attribute('[data-p=clarity]', 'aria-checked') == 'true'
+
+
+@test('GPU preserves native lines and sharpens detail without trails')
+async def _(page, url):
+    await page.goto(url)
+    levels = await page.evaluate("""() => {
+      const src = document.createElement('canvas'), x = src.getContext('2d');
+      src.videoWidth = src.width = 16; src.videoHeight = src.height = 16;
+      let next;
+      src.requestVideoFrameCallback = cb => { next = cb; };
+      x.fillStyle = '#646464'; x.fillRect(0, 0, 16, 16);
+      x.fillStyle = '#787878'; x.fillRect(4, 0, 1, 16);
+      x.fillStyle = '#fff'; x.fillRect(10, 0, 1, 16);
+      const st = { dz: 1, sharp: false, denoise: true };
+      const engine = CamEngine.createVideoEngine(src, { x: 0, y: 0, w: 16, h: 16 }, 16, 16, 60, () => st, {allowSoftware:true});
+      const gl = engine.canvas.getContext('webgl');
+      const level = i => {
+        const p = new Uint8Array(4);
+        gl.readPixels(i, 8, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, p);
+        return p[0];
+      };
+      const native = level(4), fine = level(10);
+      st.sharp = true; next();
+      const boosted = level(4), flat = level(1);
+      x.fillStyle = '#646464'; x.fillRect(0, 0, 16, 16);
+      next();
+      const moved = level(4);
+      engine.stop();
+      return {native, fine, boosted, flat, moved};
+    }""")
+    assert abs(levels['native'] - 120) <= 1 and levels['fine'] >= 254, levels
+    assert 124 <= levels['boosted'] <= 132, levels
+    assert all(abs(levels[k] - 100) <= 1 for k in ['flat', 'moved']), levels
+
+
+@test('photo denoise averages static pixels and keeps moving edges')
+async def _(page, url):
+    await page.goto(url)
+    result = await page.evaluate("""async () => {
+      const {mergeStillPixels} = await import('./js/capture.js');
+      const pixels = new Uint8ClampedArray([100,100,100,255, 170,160,130,255]);
+      mergeStillPixels(pixels, [106,104,98,255, 50,160,130,255], 2, 14);
+      return Array.from(pixels);
+    }""")
+    assert result == [103, 102, 99, 255, 170, 160, 130, 255], result
+
+
+@test('focus follows the mirrored zoomed portrait preview')
+async def _(page, url):
+    await open_app(page, url)
+    point, expected = await page.evaluate("""async () => {
+      const {cam, vf, focusAt} = await import('./js/camera.js');
+      let point;
+      cam.track.applyConstraints = async c => { point = c.advanced[0].pointsOfInterest[0]; };
+      cam.facing = 'user'; cam.dz = 2;
+      focusAt(.25, .75, 100, 300);
+      return [point, {x:.5 + .125 * (9/16) * vf.videoHeight / vf.videoWidth, y:.625}];
+    }""")
+    assert all(abs(point[k] - expected[k]) < .001 for k in ['x', 'y']), (point, expected)
+
+
 @test('photo is 1080x1920')
 async def _(page, url):
     await open_app(page, url)
@@ -111,10 +204,24 @@ async def _(page, url):
 
 @test('video keeps full length and Snapchat size')
 async def _(page, url):
-    await open_app(page, url, engine='0')  # software GL in CI is too slow for the GPU engine
+    await open_app(page, url, fps='60', br='33', engine='1')
+    # Exercise automatic fallback and verify the encoder request independently
+    # of how aggressively the browser compresses the fake camera's flat colours.
+    await page.evaluate("""() => {
+      const getContext = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function(type, ...args) {
+        if (type === 'webgl') { window.triedGL = true; return null; }
+        return getContext.call(this, type, ...args);
+      };
+      window.MediaRecorder = class extends MediaRecorder {
+        constructor(stream, opts) { super(stream, opts); window.bitrate = opts.videoBitsPerSecond; }
+      };
+    }""")
     await shutter(page, 3500)
     await page.wait_for_selector('#rmedia video', timeout=15000)
-    dims = await page.evaluate("new Promise(r=>{const v=document.querySelector('#rmedia video');const f=()=>r([v.videoWidth,v.videoHeight]);v.readyState>0?f():v.onloadedmetadata=f})")
+    assert await page.evaluate("window.triedGL && window.bitrate === 33000000")
+    await page.wait_for_function("document.querySelector('#rmedia video').videoWidth > 0", timeout=15000)
+    dims = await page.locator('#rmedia video').evaluate("v => [v.videoWidth, v.videoHeight]")
     assert dims == [1080, 1920], dims
     d = await review_file(page)
     if d[4:8] == b'ftyp':  # MP4: must be a normal file with the real duration, moov before mdat

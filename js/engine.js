@@ -22,21 +22,42 @@
   }
 
   const VS = 'attribute vec2 p;varying vec2 uv;void main(){uv=p*.5+.5;gl_Position=vec4(p,0.,1.);}';
-  // pass 1: crop + zoom + mirror, 4-tap supersample, sharpen, temporal denoise (pre-grade)
+  // Pass 1 stores unsharpened history. Sample the pixel centre at 1:1 or
+  // when zoomed in. Extra taps there would blur fine lines on every frame.
   const FS1 = `precision highp float;varying vec2 uv;
-uniform sampler2D vid,prev;uniform vec4 crop;uniform vec2 px;uniform float mir,sharp,dn,hasPrev;
+uniform sampler2D vid,prev;uniform vec4 crop;uniform vec2 tap;uniform float mir,dn;
 vec3 S(vec2 u){return texture2D(vid,u).rgb;}
 void main(){
  vec2 q=vec2(uv.x,1.-uv.y);if(mir>.5)q.x=1.-q.x;
  vec2 u=crop.xy+q*crop.zw;
- vec3 c=(S(u+vec2(-.25,-.25)*px)+S(u+vec2(.25,-.25)*px)+S(u+vec2(-.25,.25)*px)+S(u+vec2(.25,.25)*px))*.25;
- vec3 b=(S(u+vec2(px.x,0.))+S(u-vec2(px.x,0.))+S(u+vec2(0.,px.y))+S(u-vec2(0.,px.y)))*.25;
- c=clamp(c+sharp*(c-b),0.,1.);
- if(hasPrev>.5){vec3 pr=texture2D(prev,uv).rgb;float d=length(c-pr);c=mix(c,pr,dn*(1.-smoothstep(.025,.09,d)));}
+ vec3 c;
+ if(tap.x+tap.y>0.){
+   vec2 d=vec2(tap.x,-tap.y);
+   c=(S(u+tap)+S(u-tap)+S(u+d)+S(u-d))*.25;
+ }else c=S(u);
+ if(dn>0.){
+   vec3 pr=texture2D(prev,uv).rgb;
+   vec3 diff=abs(c-pr);
+   float motion=max(max(diff.r,diff.g),diff.b);
+   c=mix(c,pr,dn*(1.-smoothstep(.012,.055,motion)));
+ }
  gl_FragColor=vec4(c,1.);}`;
-  // pass 2: colour grade to the screen
-  const FS2 = `precision highp float;varying vec2 uv;uniform sampler2D t;uniform float bri,con,sat,sep,hue,gray;
-void main(){vec3 c=texture2D(t,uv).rgb*bri;c=(c-.5)*con+.5;
+  // Pass 2: boost luminance detail at output resolution, then colour grade.
+  // Ignore tiny noise and taper the boost on hard edges to avoid halos.
+  const FS2 = `precision highp float;varying vec2 uv;uniform sampler2D t;uniform vec2 px;
+uniform float sharp,bri,con,sat,sep,hue,gray;
+const vec3 Y=vec3(.2126,.7152,.0722);
+float lum(vec2 p){return dot(texture2D(t,p).rgb,Y);}
+void main(){
+ vec3 c=texture2D(t,uv).rgb;
+ if(sharp>0.){
+   vec2 dx=vec2(px.x,0.),dy=vec2(0.,px.y);
+   float mean=(lum(uv+dx)+lum(uv-dx)+lum(uv+dy)+lum(uv-dy))*.25;
+   float d=dot(c,Y)-mean;
+   float detail=max(abs(d)-.006,0.)*(1.-smoothstep(.05,.20,abs(d)));
+   c=clamp(c+sign(d)*min(.045,detail*sharp),0.,1.);
+ }
+ c=(c*bri-.5)*con+.5;
  float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,sat);
  float a=radians(hue),co=cos(a),si=sin(a);
  mat3 H=mat3(.213+co*.787-si*.213,.213-co*.213+si*.143,.213-co*.213-si*.787,
@@ -63,10 +84,17 @@ void main(){vec3 c=texture2D(t,uv).rgb*bri;c=(c-.5)*con+.5;
   }
 
   // video: <video>, c: crop {x,y,w,h} in source px, out size, live() -> {dz, mirror, filter, sharp, denoise}
-  function createVideoEngine(video, c, outW, outH, fps, live) {
+  function createVideoEngine(video, c, outW, outH, fps, live, { allowSoftware = false } = {}) {
     const cv = document.createElement('canvas'); cv.width = outW; cv.height = outH;
-    const gl = cv.getContext('webgl', { alpha: false, antialias: false, premultipliedAlpha: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+    const gl = cv.getContext('webgl', { alpha: false, antialias: false, premultipliedAlpha: false, preserveDrawingBuffer: true, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: !allowSoftware });
     if (!gl) throw new Error('no webgl');
+    // Some browsers accept the performance flag even on a CPU renderer.
+    // At 1080p it can miss the entire recording. Use the canvas fallback.
+    const info = gl.getExtension('WEBGL_debug_renderer_info');
+    if (!allowSoftware && info && /swiftshader|llvmpipe|softpipe|software rasterizer/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))) {
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+      throw new Error('software WebGL');
+    }
     const P1 = prog(gl, FS1), P2 = prog(gl, FS2);
     const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
@@ -74,7 +102,7 @@ void main(){vec3 c=texture2D(t,uv).rgb*bri;c=(c-.5)*con+.5;
     const vt = tex(gl);
     const T = [tex(gl, outW, outH), tex(gl, outW, outH)], F = T.map(t => { const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); return f; });
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    let cur = 0, frames = 0, on = true, vtrack = null;
+    let cur = 0, frames = 0, on = true, vtrack = null, lastZoom;
     const sw = video.videoWidth, shh = video.videoHeight;
 
     function draw() {
@@ -87,11 +115,10 @@ void main(){vec3 c=texture2D(t,uv).rgb*bri;c=(c-.5)*con+.5;
       gl.useProgram(P1.p);
       const w = c.w / st.dz, h = c.h / st.dz, x = c.x + (c.w - w) / 2, y = c.y + (c.h - h) / 2;
       gl.uniform4f(P1.u.crop, x / sw, y / shh, w / sw, h / shh);
-      gl.uniform2f(P1.u.px, (w / outW) / sw, (h / outH) / shh);
+      gl.uniform2f(P1.u.tap, Math.max(0, w / outW - 1) * .5 / sw, Math.max(0, h / outH - 1) * .5 / shh);
       gl.uniform1f(P1.u.mir, st.mirror ? 1 : 0);
-      gl.uniform1f(P1.u.sharp, st.sharp ? .7 : 0);
-      gl.uniform1f(P1.u.dn, st.denoise ? .55 : 0);
-      gl.uniform1f(P1.u.hasPrev, frames > 0 ? 1 : 0);
+      gl.uniform1f(P1.u.dn, st.denoise && st.dz === lastZoom ? .45 : 0);
+      lastZoom = st.dz;
       gl.uniform1i(P1.u.vid, 0);
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, T[1 - cur]); gl.uniform1i(P1.u.prev, 1);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -100,6 +127,8 @@ void main(){vec3 c=texture2D(t,uv).rgb*bri;c=(c-.5)*con+.5;
       gl.useProgram(P2.p);
       const gp = gradeOf(st.filter);
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, T[cur]); gl.uniform1i(P2.u.t, 0);
+      gl.uniform2f(P2.u.px, 1 / outW, 1 / outH);
+      gl.uniform1f(P2.u.sharp, st.sharp ? .95 : 0);
       gl.uniform1f(P2.u.bri, gp.bri); gl.uniform1f(P2.u.con, gp.con); gl.uniform1f(P2.u.sat, gp.sat);
       gl.uniform1f(P2.u.sep, gp.sep); gl.uniform1f(P2.u.hue, gp.hue); gl.uniform1f(P2.u.gray, gp.gray);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -108,10 +137,13 @@ void main(){vec3 c=texture2D(t,uv).rgb*bri;c=(c-.5)*con+.5;
       if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(draw); else requestAnimationFrame(draw);
     }
     // push a frame to the recorder after every GPU draw (an off-screen WebGL canvas is not composited on its own)
-    const stream = cv.captureStream(0);
+    const stream = cv.captureStream(fps);
     vtrack = stream.getVideoTracks()[0];
     draw();
-    return { stream, canvas: cv, frames: () => frames, stop() { on = false; } };
+    return { stream, canvas: cv, frames: () => frames, stop() {
+      on = false; vtrack.stop();
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+    } };
   }
 
   // ---------- pro overlays: histogram, zebra (over-exposure), focus peaking ----------

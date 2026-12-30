@@ -4,13 +4,15 @@ export const store = {
   set(k, v) { try { localStorage.setItem('cam2.' + k, v); } catch (e) { } },
 };
 
+// Target the 9:16 export at 60 fps. The camera may supply a larger source.
+const CLARITY = { res: '2160', fps: '60', br: '33', snap: true, denoise: true, sharp: true, engine: true };
 export const DEFAULTS = {
   // quality
-  res: '2160', fps: '30', br: '30', codec: '',
+  ...CLARITY, codec: '',
   // picture
-  snap: true, denoise: true, sharp: true, night: false, autolevel: false, mirror: true, filter: 'none',
+  night: false, autolevel: false, mirror: true, filter: 'none',
   // video
-  engine: true, dual: false,
+  dual: false,
   // pro tools
   hist: false, zebra: false, peak: false,
   // buttons & capture
@@ -21,10 +23,11 @@ export const DEFAULTS = {
 
 export const S = { ...DEFAULTS };
 
-if (store.get('ver') !== '4') {
-  store.set('ver', '4');
-  for (const [k, v] of Object.entries({ res: '2160', snap: '1', br: '30', denoise: '1', sharp: '1' })) store.set(k, v);
+// v4 stored the previous default bitrate, but often left the 30 fps default implicit.
+if (store.get('ver') === '4' && store.get('fps') === null) {
+  store.set('fps', '30');
 }
+store.set('ver', '5');
 for (const k in S) {
   const v = store.get(k);
   if (v !== null) S[k] = typeof DEFAULTS[k] === 'boolean' ? v === '1' : v;
@@ -38,6 +41,7 @@ export function setMany(o) { for (const k in o) { S[k] = o[k]; save(k, o[k]); } 
 
 // quality presets (what most people should pick instead of raw numbers)
 export const PRESETS = [
+  { id: 'clarity', name: 'وضوح الحركة', sub: '1080×1920 · 60 fps · 33 Mbps', set: CLARITY },
   { id: 'normal', name: 'عادي', sub: '1080p · 16 Mbps', set: { res: '1080', fps: '30', br: '16' } },
   { id: 'high', name: 'عالي', sub: '4K · 30 Mbps', set: { res: '2160', fps: '30', br: '30' } },
   { id: 'max', name: 'أقصى', sub: '4K · 50 Mbps', set: { res: '2160', fps: '30', br: '50', denoise: true, sharp: true, engine: true } },
